@@ -1,0 +1,3 @@
+# Cookie import first, password login only as recovery
+
+An Account enters the server through an imported session cookie (for Reddit, `reddit_session`), with one admin command. The server never needs the password for that. A later phase can recover a dead session without the Owner: the server logs in again with the password and the TOTP code from a secret store, and with a reCAPTCHA token from an external solver. This keeps the monitoring Agents running without a manual step. The cost is that the password and the TOTP secret live together in the secret store, so for the server the TOTP is no longer an independent second factor.
