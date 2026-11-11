@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CappyT/go-reddit/gql"
+
 	"github.com/CappyT/reach-mcp/internal/platform/reddit/reddittest"
 	"github.com/CappyT/reach-mcp/internal/server"
 )
@@ -79,4 +81,31 @@ func TestImportAccountClearsDeadMark(t *testing.T) {
 	if _, err := h.s.Session(t.Context(), "JDoe42"); err != nil {
 		t.Errorf("Session after the import: %v", err)
 	}
+}
+
+func TestRejectionFromBeforeAnImportDoesNotMarkDead(t *testing.T) {
+	h := newHarness(t)
+	h.fake.SetCookieUser("cookie-old", "JDoe42")
+	h.fake.SetCookieUser("cookie-new", "JDoe42")
+	if _, err := h.s.ImportAccount(t.Context(), "JDoe42", "cookie-old"); err != nil {
+		t.Fatal(err)
+	}
+
+	gen := h.s.Generation("JDoe42") // a call starts with the old cookie
+	if _, err := h.s.ImportAccount(t.Context(), "JDoe42", "cookie-new"); err != nil {
+		t.Fatal(err)
+	}
+	err := h.s.Check(t.Context(), "JDoe42", gen, gql.ErrNotAuthenticated) // the old call fails
+	wantCode(t, err, CodeUpstream)
+
+	if accounts, _ := h.s.ListAccounts(t.Context()); accounts[0].DeadSince != nil {
+		t.Fatalf("a rejection of the replaced cookie marked the Account dead at %v", accounts[0].DeadSince)
+	}
+	if _, err := h.s.Session(t.Context(), "JDoe42"); err != nil {
+		t.Errorf("Session after the import: %v", err)
+	}
+
+	// A rejection from a call that began after the import still marks.
+	err = h.s.Check(t.Context(), "JDoe42", h.s.Generation("JDoe42"), gql.ErrNotAuthenticated)
+	wantCode(t, err, CodeNeedsImport)
 }

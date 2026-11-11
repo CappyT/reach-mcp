@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/CappyT/go-reddit"
@@ -49,6 +50,12 @@ type Sessions struct {
 	logger *slog.Logger
 	secret func(...string)
 	now    func() time.Time
+
+	mu sync.Mutex
+	// imports counts good imports per Account. A call that began before the
+	// latest import used the replaced cookie, so its rejection proves nothing
+	// about the new one.
+	imports map[string]uint64
 }
 
 // NewSessions builds the go-reddit client on the platform_state row of db.
@@ -57,11 +64,12 @@ type Sessions struct {
 // store and the logger.
 func NewSessions(db *store.DB, logger *slog.Logger, secret func(...string), opts ...reddit.Option) (*Sessions, error) {
 	s := &Sessions{
-		db:     db,
-		state:  db.PlatformState(platform),
-		logger: logger,
-		secret: secret,
-		now:    time.Now,
+		db:      db,
+		state:   db.PlatformState(platform),
+		logger:  logger,
+		secret:  secret,
+		now:     time.Now,
+		imports: make(map[string]uint64),
 	}
 	client, err := reddit.New(append([]reddit.Option{
 		reddit.WithStore(secretStore{Store: s.state, secret: secret}),
@@ -89,21 +97,43 @@ func (s *Sessions) Session(ctx context.Context, account string) (*reddit.Session
 	if !slices.Contains(s.client.Accounts(ctx), account) {
 		return nil, &CodeError{Code: CodeNeedsImport, Msg: fmt.Sprintf("reddit account %q is not imported", account)}
 	}
+	gen := s.Generation(account)
 	sess, err := s.client.Use(ctx, account)
 	if err != nil {
-		return nil, s.mintError(ctx, account, s.Check(ctx, account, err))
+		return nil, s.mintError(ctx, account, s.Check(ctx, account, gen, err))
 	}
 	return sess, nil
 }
 
-// Check classifies the error of a call made for account. A rejected session
-// marks the Account dead and becomes needs_import; a failed state save
-// becomes internal. Any other error comes back unchanged.
-func (s *Sessions) Check(ctx context.Context, account string, err error) error {
+// Generation returns the import count of account. A caller takes it before a
+// call and passes it to Check.
+func (s *Sessions) Generation(account string) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.imports[account]
+}
+
+func (s *Sessions) imported(account string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.imports[account]++
+}
+
+// Check classifies the error of a call made for account, which began at
+// import generation gen. A rejected session marks the Account dead and becomes
+// needs_import, unless a good import landed while the call ran; then the call
+// fails as upstream and the Account stays usable. A failed state save becomes
+// internal. Any other error comes back unchanged.
+func (s *Sessions) Check(ctx context.Context, account string, gen uint64, err error) error {
 	if err == nil {
 		return nil
 	}
 	reason := deadReason(err)
+	if reason != "" && s.Generation(account) != gen {
+		s.logger.LogAttrs(ctx, slog.LevelWarn, "reddit call rejected after a newer import",
+			slog.String("account", account), slog.String("reason", reason))
+		return &CodeError{Code: CodeUpstream, Msg: "reddit session replaced during the call; retry", Err: err}
+	}
 	apiErr, isAPI := errors.AsType[*auth.APIError](err)
 	if isAPI {
 		level := slog.LevelWarn
@@ -163,6 +193,10 @@ func needsImport(account string, err error) error {
 // deadReason names the predicate of design.md ("Dead sessions") that err
 // matches, or returns "" when the session is not dead.
 func deadReason(err error) string {
+	// A 429 body can carry NOT_AUTHENTICATED text; a rate limit is never dead.
+	if IsRateLimited(err) {
+		return ""
+	}
 	if apiErr, ok := errors.AsType[*auth.APIError](err); ok && apiErr.Is(auth.ErrBadCredentials) {
 		return "bad_credentials"
 	}
@@ -198,7 +232,7 @@ func (s secretStore) Save(ctx context.Context, st *rstore.State) error {
 }
 
 func (s secretStore) register(st *rstore.State) {
-	values := []string{st.Identity.AndroidID}
+	values := []string{st.Identity.AndroidID, st.Identity.VendorID, st.Identity.SessionID}
 	if st.AnonToken != nil {
 		values = append(values, st.AnonToken.AccessToken)
 	}

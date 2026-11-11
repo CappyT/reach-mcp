@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -97,7 +98,7 @@ func TestDeadPredicatesMarkTheAccount(t *testing.T) {
 				if !errors.Is(err, gql.ErrNotAuthenticated) {
 					t.Fatalf("Whoami = %v, want ErrNotAuthenticated", err)
 				}
-				return h.s.Check(t.Context(), "JDoe42", err)
+				return h.s.Check(t.Context(), "JDoe42", h.s.Generation("JDoe42"), err)
 			},
 		},
 	}
@@ -225,5 +226,23 @@ func failSaves(t *testing.T, path string) {
 	if _, err := db.ExecContext(t.Context(),
 		`CREATE TRIGGER fail_save BEFORE UPDATE ON platform_state BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDeviceIdentityIsRegisteredAsSecret(t *testing.T) {
+	h := newHarness(t)
+	h.imported(t, "JDoe42")
+	st, err := h.s.state.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range map[string]string{
+		"AndroidID": st.Identity.AndroidID,
+		"VendorID":  st.Identity.VendorID,
+		"SessionID": st.Identity.SessionID,
+	} {
+		if v == "" || !slices.Contains(h.secrets, v) {
+			t.Errorf("%s %q is not registered with the redactor", name, v)
+		}
 	}
 }

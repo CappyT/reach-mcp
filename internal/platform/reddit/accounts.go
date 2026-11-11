@@ -40,6 +40,7 @@ func (s *Sessions) ImportAccount(ctx context.Context, name, cookie string) (stri
 	if sess != nil {
 		stored = sess.Username()
 	}
+	s.imported(stored)
 	if clearErr := s.db.ClearDead(ctx, platform, stored); clearErr != nil {
 		return "", clearErr
 	}
