@@ -1,0 +1,4 @@
+{"data":{"subredditsInfoByIds":[
+ {"id":"t5_2rc7j","name":"golang","title":"The Go Programming Language","publicDescriptionText":"Discuss Go.","subscribersCount":376553,"createdAt":"2009-01-04T00:00:00.000000+0000","isNsfw":false},
+ {"id":"t5_adult","name":"adultsub","title":"Adult","publicDescriptionText":"Adult.","subscribersCount":99,"createdAt":"2015-01-01T00:00:00.000000+0000","isNsfw":true}
+]}}

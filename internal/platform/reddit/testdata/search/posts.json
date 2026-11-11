@@ -1,0 +1,7 @@
+{"data":{"search":{"general":{"posts":{
+ "pageInfo":{"hasNextPage":true,"endCursor":"cursor-2"},
+ "edges":[
+  {"node":{"__typename":"SubredditPost","id":"t3_aaa","createdAt":"2026-05-26T21:30:50.696000+0000","postTitle":"Generics methods are landing","url":"https://example.test/a","permalink":"/r/golang/comments/aaa/","content":{"markdown":"abcdefghij"},"authorInfo":{"id":"t2_1","name":"gopher"},"score":120,"commentCount":14,"isNsfw":false,"subreddit":{"id":"t5_2rc7j","name":"golang","isNsfw":false}}},
+  {"node":{"__typename":"SubredditPost","id":"t3_nsfw","createdAt":"2026-05-26T21:30:50.696000+0000","postTitle":"Adult post","url":"https://example.test/n","permalink":"/r/golang/comments/nsfw/","content":{"markdown":"adult"},"authorInfo":{"id":"t2_2","name":"someone"},"score":5,"commentCount":1,"isNsfw":true,"subreddit":{"id":"t5_2rc7j","name":"golang","isNsfw":false}}},
+  {"node":{"__typename":"SubredditPost","id":"t3_bbb","createdAt":"2026-05-27T10:00:00.000000+0000","postTitle":"Another generics post","url":"https://example.test/b","permalink":"/r/golang/comments/bbb/","content":{"markdown":"second"},"authorInfo":{"id":"t2_3","name":"other"},"score":7,"commentCount":2,"isNsfw":false,"subreddit":{"id":"t5_2rc7j","name":"golang","isNsfw":false}}}
+ ]}}}}}

@@ -1,0 +1,6 @@
+{"data":{"search":{"general":{"comments":{
+ "pageInfo":{"hasNextPage":false,"endCursor":""},
+ "edges":[
+  {"node":{"__typename":"Comment","id":"t1_ok","createdAt":"2026-07-17T04:11:45.536000+0000","score":12,"content":{"markdown":"a fine comment"},"authorInfo":{"id":"t2_1","name":"gopher"},"postInfo":{"__typename":"SubredditPost","id":"t3_aaa","title":"Safe post","isNsfw":false,"subreddit":{"id":"t5_2rc7j","name":"golang"}}}},
+  {"node":{"__typename":"Comment","id":"t1_adult","createdAt":"2026-07-17T05:00:00.000000+0000","score":3,"content":{"markdown":"a comment on an adult post"},"authorInfo":{"id":"t2_2","name":"someone"},"postInfo":{"__typename":"SubredditPost","id":"t3_nsfw","title":"Adult post","isNsfw":true,"subreddit":{"id":"t5_9","name":"adultsub"}}}}
+ ]}}}}}
