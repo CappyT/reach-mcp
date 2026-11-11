@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/CappyT/go-reddit/model"
@@ -28,7 +29,7 @@ func newSearchHarness(t *testing.T) *adapterHarness {
 	return h
 }
 
-func postIDs(posts []Post) []string {
+func searchPostIDs(posts []Post) []string {
 	var ids []string
 	for _, p := range posts {
 		ids = append(ids, p.ID)
@@ -42,7 +43,7 @@ func TestSearchPostsDropNSFWAndKeepThePageToken(t *testing.T) {
 
 	var out searchOut
 	h.result(t, "reddit_search", map[string]any{"query": "generics", "type": "posts"}, &out)
-	if got := postIDs(out.Posts); !slices.Equal(got, []string{"t3_aaa", "t3_bbb"}) {
+	if got := searchPostIDs(out.Posts); !slices.Equal(got, []string{"t3_aaa", "t3_bbb"}) {
 		t.Errorf("posts = %v, want the two safe posts", got)
 	}
 	if out.Posts[0].Title != "Generics methods are landing" || out.Posts[0].Subreddit != "golang" || out.Posts[0].Body != "abcdefghij" {
@@ -54,7 +55,7 @@ func TestSearchPostsDropNSFWAndKeepThePageToken(t *testing.T) {
 
 	out = searchOut{}
 	h.result(t, "reddit_search", map[string]any{"query": "generics", "type": "posts", "include_nsfw": true}, &out)
-	if got := postIDs(out.Posts); !slices.Equal(got, []string{"t3_aaa", "t3_nsfw", "t3_bbb"}) {
+	if got := searchPostIDs(out.Posts); !slices.Equal(got, []string{"t3_aaa", "t3_nsfw", "t3_bbb"}) {
 		t.Errorf("posts with include_nsfw = %v", got)
 	}
 }
@@ -68,7 +69,7 @@ func TestSearchPageTokenRoundTrip(t *testing.T) {
 	h.fake.SetOperation("SearchPosts", searchFixture(t, "posts_last_page.json"))
 	var second searchOut
 	h.result(t, "reddit_search", map[string]any{"query": "generics", "type": "posts", "page_token": first.NextPageToken}, &second)
-	if got := postIDs(second.Posts); !slices.Equal(got, []string{"t3_ccc"}) {
+	if got := searchPostIDs(second.Posts); !slices.Equal(got, []string{"t3_ccc"}) {
 		t.Errorf("second page = %v", got)
 	}
 	if second.NextPageToken != "" {
@@ -94,6 +95,21 @@ func TestSearchFiltersMapToGoRedditOptions(t *testing.T) {
 		}
 		if opts.Sort != model.SearchSortTop {
 			t.Errorf("%s sort = %q, want TOP", typ, opts.Sort)
+		}
+	}
+}
+
+func TestSearchFiltersReachReddit(t *testing.T) {
+	h := newSearchHarness(t)
+	h.fake.SetOperation("SearchPosts", searchFixture(t, "posts.json"))
+	var out searchOut
+	h.result(t, "reddit_search", map[string]any{
+		"query": "generics", "type": "posts", "subreddit": "r/golang", "time_range": "week",
+	}, &out)
+	vars := string(h.fake.LastVariables("SearchPosts"))
+	for _, want := range []string{`"subreddit_names"`, `"golang"`, `"time_range"`, `"week"`} {
+		if !strings.Contains(vars, want) {
+			t.Errorf("SearchPosts variables miss %s: %s", want, vars)
 		}
 	}
 }

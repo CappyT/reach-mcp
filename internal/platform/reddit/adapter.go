@@ -166,5 +166,6 @@ func (a *Adapter) Tools() []server.Tool {
 		a.commentsTool(),
 		a.subredditTool(),
 		a.userTool(),
+		a.searchTool(),
 	}
 }

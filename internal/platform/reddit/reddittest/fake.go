@@ -45,6 +45,7 @@ type Fake struct {
 	ttl        time.Duration
 	ops        map[string]Response
 	queued     map[string][]Response
+	lastVars   map[string]json.RawMessage
 	header     http.Header
 	requests   int
 	mints      int
@@ -62,6 +63,7 @@ func New(t testing.TB) *Fake {
 		ttl:         24 * time.Hour,
 		ops:         map[string]Response{},
 		queued:      map[string][]Response{},
+		lastVars:    map[string]json.RawMessage{},
 		opCalls:     map[string]int{},
 	}
 	mux := http.NewServeMux()
@@ -130,6 +132,14 @@ func (f *Fake) QueueOperation(name string, r Response) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.queued[name] = append(f.queued[name], r)
+}
+
+// LastVariables returns the GraphQL variables of the last call of operation
+// name, as sent.
+func (f *Fake) LastVariables(name string) json.RawMessage {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.lastVars[name]
 }
 
 // SetHeader adds h, such as x-ratelimit-* headers, to every response.
@@ -222,7 +232,8 @@ func (f *Fake) handleMint(w http.ResponseWriter, r *http.Request) {
 
 func (f *Fake) handleGQL(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		OperationName string `json:"operationName"`
+		OperationName string          `json:"operationName"`
+		Variables     json.RawMessage `json:"variables"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	op := cmp.Or(r.Header.Get("X-APOLLO-OPERATION-NAME"), req.OperationName)
@@ -230,6 +241,7 @@ func (f *Fake) handleGQL(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.requests++
 	f.opCalls[op]++
+	f.lastVars[op] = req.Variables
 	canned, ok := f.ops[op]
 	if q := f.queued[op]; len(q) > 0 {
 		canned, ok = q[0], true
