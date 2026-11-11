@@ -1,6 +1,7 @@
 package reddit
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/CappyT/go-reddit/model"
 	"github.com/CappyT/go-reddit/search"
+	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit/reddittest"
 	"github.com/CappyT/reach-mcp/internal/tools"
 )
@@ -195,31 +197,63 @@ func TestSearchPeopleDropNSFWProfiles(t *testing.T) {
 func TestSearchCommunitiesAreHydratedAndHaveNoPageToken(t *testing.T) {
 	h := newSearchHarness(t)
 	h.fake.SetOperation("CommunitySearch", searchFixture(t, "communities.json"))
-	h.fake.SetOperation("SubredditsInfoByIds", searchFixture(t, "communities_hydrated.json"))
-	tokens := h.fake.Calls("CommunitySearch") + h.fake.Calls("SubredditsInfoByIds")
+	lookups := func() {
+		// One SubredditInfoByName per hit, in hit order: golang, adultsub, hidden.
+		h.fake.QueueOperation("SubredditInfoByName", testdataResponse(t, "subreddit/golang.json"))
+		h.fake.QueueOperation("SubredditInfoByName", testdataResponse(t, "subreddit/nsfw.json"))
+		h.fake.QueueOperation("SubredditInfoByName", testdataResponse(t, "subreddit/not_found.json"))
+	}
+	lookups()
+	calls := h.fake.Calls("SubredditInfoByName")
 
 	var out searchOut
 	h.result(t, "reddit_search", map[string]any{"query": "go", "type": "communities"}, &out)
 	if len(out.Communities) != 1 {
 		t.Fatalf("communities = %+v, want only golang", out.Communities)
 	}
-	if c := out.Communities[0]; c.Name != "golang" || c.Title != "The Go Programming Language" || c.Subscribers != 376553 || c.NSFW {
+	if c := out.Communities[0]; c.Name != "golang" || c.Title != "The Go Programming Language" || c.CreatedAt == "" || c.NSFW {
 		t.Errorf("community = %+v", c)
 	}
 	if out.NextPageToken != "" {
 		t.Error("communities returned a page token")
 	}
-	if got := h.fake.Calls("CommunitySearch") + h.fake.Calls("SubredditsInfoByIds") - tokens; got != 2 {
-		t.Errorf("operations = %d, want the search and one hydration", got)
+	if got := h.fake.Calls("SubredditInfoByName") - calls; got != 3 {
+		t.Errorf("lookups = %d, want one per hit", got)
+	}
+	if h.fake.Calls("SubredditsInfoByIds") != 0 {
+		t.Error("SubredditsInfoByIds is called, but it does not select isNsfw")
 	}
 
+	lookups()
 	out = searchOut{}
 	h.result(t, "reddit_search", map[string]any{"query": "go", "type": "communities", "include_nsfw": true}, &out)
 	names := make([]string, 0, 3)
 	for _, c := range out.Communities {
 		names = append(names, c.Name)
 	}
-	if !slices.Equal(names, []string{"golang", "adultsub", "hidden"}) {
+	if !slices.Equal(names, []string{"golang", "adultplace", "hidden"}) {
 		t.Errorf("communities with include_nsfw = %v", names)
+	}
+}
+
+func TestSearchCommunitiesLookUpAtMostTenHits(t *testing.T) {
+	h := newAdapterHarness(t, config.DefaultLimits.Burst, (*Adapter).searchTool)
+	h.importJDoe42(t)
+	var b strings.Builder
+	b.WriteString(`{"data":{"targetableCommunityInfo":[`)
+	for i := range 15 {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"subredditInfo":{"id":"t5_%d","name":"sub%d"},"subscriberCount":1}`, i, i)
+	}
+	b.WriteString(`]}}`)
+	h.fake.SetOperation("CommunitySearch", reddittest.Response{Body: b.String()})
+	h.fake.SetOperation("SubredditInfoByName", testdataResponse(t, "subreddit/golang.json"))
+
+	var out searchOut
+	h.result(t, "reddit_search", map[string]any{"query": "sub", "type": "communities"}, &out)
+	if got := h.fake.Calls("SubredditInfoByName"); got != maxCommunityHits {
+		t.Errorf("lookups = %d, want %d", got, maxCommunityHits)
 	}
 }

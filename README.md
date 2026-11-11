@@ -23,8 +23,8 @@ clients:
     accounts: []
     toolsets: []
 limits:
-  rate_per_minute: 30
-  burst: 10
+  rate_per_minute: 60
+  burst: 20
   max_wait: 10s
   call_deadline: 25s
   body_cut: 4000

@@ -68,8 +68,8 @@ type Limits struct {
 
 // DefaultLimits fills each limit the config leaves out.
 var DefaultLimits = Limits{
-	RatePerMinute: 30,
-	Burst:         10,
+	RatePerMinute: 60,
+	Burst:         20,
 	MaxWait:       10 * time.Second,
 	CallDeadline:  25 * time.Second,
 	BodyCut:       4000,

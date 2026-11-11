@@ -2,6 +2,7 @@ package reddit
 
 import (
 	"context"
+	"errors"
 
 	"github.com/CappyT/go-reddit/gql"
 	"github.com/CappyT/go-reddit/model"
@@ -196,52 +197,48 @@ func (a *Adapter) search(ctx context.Context, c *call, in searchIn) (searchOut, 
 	return out, err
 }
 
-// searchCommunities hydrates the hits with subreddits.ByIDs, because a hit
-// carries no NSFW flag. A hit that hydration does not return stays only with
-// include_nsfw, since its flag is unknown.
+// maxCommunityHits bounds the lookups of one community search: each hit costs
+// one request, and the burst must hold the whole search.
+const maxCommunityHits = 10
+
+// searchCommunities completes each hit with SubredditInfoByName, the only
+// lookup that returns isNsfw: CommunitySearch and SubredditsInfoByIds do not.
+// A hit whose lookup finds nothing has an unknown NSFW flag, so it stays only
+// with include_nsfw.
 func (a *Adapter) searchCommunities(ctx context.Context, c *call, query string) ([]Community, error) {
 	var hits []model.Community
 	err := c.do(ctx, "CommunitySearch", func(ctx context.Context, gc *gql.Client) (err error) {
 		hits, err = search.Communities(ctx, gc, query)
 		return err
 	})
-	if err != nil || len(hits) == 0 {
+	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, 0, len(hits))
-	for _, h := range hits {
-		if h.ID != "" {
-			ids = append(ids, h.ID)
+	out := []Community{}
+	for _, h := range hits[:min(len(hits), maxCommunityHits)] {
+		if h.Name == "" {
+			continue
 		}
-	}
-	var subs []model.Subreddit
-	if len(ids) > 0 {
-		err = c.do(ctx, "SubredditsInfoByIds", func(ctx context.Context, gc *gql.Client) (err error) {
-			subs, err = subreddits.ByIDs(ctx, gc, ids)
+		var sub *model.Subreddit
+		err := c.do(ctx, "SubredditInfoByName", func(ctx context.Context, gc *gql.Client) (err error) {
+			sub, err = subreddits.Get(ctx, gc, h.Name)
 			return err
 		})
-		if err != nil {
+		_, notFound := errors.AsType[*model.NotFoundError](err)
+		_, unavailable := errors.AsType[*model.UnavailableError](err)
+		switch {
+		case err == nil:
+			if sub.IsNsfw && !c.nsfw {
+				continue
+			}
+			out = append(out, newCommunity(*sub))
+		case notFound || unavailable:
+			if c.nsfw {
+				out = append(out, newCommunity(model.Subreddit{Name: h.Name, PublicDescriptionText: h.Description, SubscribersCount: h.SubscriberCount}))
+			}
+		default:
 			return nil, err
 		}
-	}
-	byID := make(map[string]model.Subreddit, len(subs))
-	for _, s := range subs {
-		if s.ID != "" {
-			byID[s.ID] = s
-		}
-	}
-	var out []Community
-	for _, h := range hits {
-		s, ok := byID[h.ID]
-		switch {
-		case ok && s.IsNsfw && !c.nsfw:
-			continue
-		case !ok && !c.nsfw:
-			continue
-		case !ok:
-			s = model.Subreddit{ID: h.ID, Name: h.Name, PublicDescriptionText: h.Description, SubscribersCount: h.SubscriberCount}
-		}
-		out = append(out, newCommunity(s))
 	}
 	return out, nil
 }
