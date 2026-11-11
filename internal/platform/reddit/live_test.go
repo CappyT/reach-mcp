@@ -9,6 +9,7 @@ import (
 
 	"github.com/CappyT/reach-mcp/internal/access"
 	"github.com/CappyT/reach-mcp/internal/config"
+	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -36,8 +37,12 @@ func TestLive(t *testing.T) {
 	}
 	defer db.Close()
 	var secrets []string
-	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	sessions, err := NewSessions(db, logger, func(v ...string) { secrets = append(secrets, v...) })
+	redactor := server.NewRedactor()
+	logger := slog.New(redactor.Handler(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	sessions, err := NewSessions(db, logger, func(v ...string) {
+		secrets = append(secrets, v...)
+		redactor.Add(v...)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,6 +51,7 @@ func TestLive(t *testing.T) {
 		if err != nil {
 			t.Fatalf("no stored Account and no cookie: %v", err)
 		}
+		redactor.Add(strings.TrimSpace(string(cookie)))
 		if account, err = sessions.ImportAccount(t.Context(), account, strings.TrimSpace(string(cookie))); err != nil {
 			t.Fatalf("import: %v", err)
 		}
@@ -135,5 +141,8 @@ func TestLive(t *testing.T) {
 		call("reddit_search", map[string]any{"query": "golang", "type": kind}, &raw)
 	}
 	call("reddit_get_subreddit", map[string]any{"name": "golang"}, &raw)
-	call("reddit_get_user", map[string]any{"name": account}, &raw)
+	// Reddit flags many profiles NSFW, the Owner's among them, so the own
+	// profile needs include_nsfw.
+	call("reddit_get_user", map[string]any{"name": account, "include_nsfw": true}, &raw)
+	call("reddit_get_user", map[string]any{"name": "spez"}, &raw)
 }

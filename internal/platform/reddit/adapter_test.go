@@ -296,7 +296,7 @@ func TestRateLimitHeadersAreLoggedAtDebug(t *testing.T) {
 		t.Fatal(text)
 	}
 	logs := h.logs.String()
-	for _, want := range []string{`"msg":"reddit rate limit"`, `"level":"DEBUG"`, `"remaining":93`, `"op":"Whoami"`} {
+	for _, want := range []string{`"msg":"reddit call"`, `"level":"DEBUG"`, `"remaining":93`, `"op":"Whoami"`, `"ok":true`} {
 		if !strings.Contains(logs, want) {
 			t.Errorf("logs miss %s:\n%s", want, logs)
 		}
@@ -319,4 +319,20 @@ func TestShapeSetsTheInputSchema(t *testing.T) {
 		t.Fatalf("a value outside the enum = %q (IsError %v), want a schema refusal", text, isErr)
 	}
 	h.result(t, "reddit_shaped", map[string]any{"sort": "top"}, &probeOut{})
+}
+
+func TestEveryRequestIsLoggedWithoutRateLimitHeaders(t *testing.T) {
+	h := newAdapterHarness(t, 10)
+	h.importJDoe42(t)
+	h.fake.QueueOperation(whoamiOp, notAuthenticated)
+	if text, isErr := h.call(t, map[string]any{"ops": 2}); isErr {
+		t.Fatal(text)
+	}
+	lines := strings.Count(h.logs.String(), `"msg":"reddit call"`)
+	if lines != 3 { // the first request, its retry after the 401, the second operation
+		t.Errorf("reddit call lines = %d, want 3:\n%s", lines, h.logs.String())
+	}
+	if strings.Contains(h.logs.String(), `"remaining"`) {
+		t.Error("budget fields logged without x-ratelimit headers")
+	}
 }

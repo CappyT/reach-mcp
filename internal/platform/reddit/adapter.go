@@ -84,32 +84,40 @@ func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, g
 			return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, err))
 		}
 		err = fn(ctx, c.sess.GQL())
+		c.a.logCall(ctx, c, op, err)
 		if errors.Is(err, gql.ErrNotAuthenticated) && !IsRateLimited(err) {
 			if rerr := c.sess.Refresh(ctx, stale); rerr != nil {
 				return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, rerr))
 			}
 			err = fn(ctx, c.sess.GQL())
+			c.a.logCall(ctx, c, op, err)
 		}
-		c.a.logRateLimit(ctx, c, op)
 		return err
 	})
 	return c.a.sessions.Check(ctx, c.account, c.gen, err)
 }
 
-func (a *Adapter) logRateLimit(ctx context.Context, c *call, op string) {
+// logCall writes one debug line per request that an operation sent, for the
+// tuning week to count requests per window. Logged-in gql-fed answers carry
+// no x-ratelimit-* headers (measured 2026-11-11), so the budget fields appear
+// only when a response had them.
+func (a *Adapter) logCall(ctx context.Context, c *call, op string, err error) {
 	if !a.logger.Enabled(ctx, slog.LevelDebug) {
 		return
 	}
-	rl, ok := c.sess.LastRateLimit()
-	if !ok {
-		return
-	}
-	a.logger.LogAttrs(ctx, slog.LevelDebug, "reddit rate limit",
+	attrs := []slog.Attr{
 		slog.String("account", c.account),
 		slog.String("op", op),
-		slog.Float64("used", rl.Used),
-		slog.Float64("remaining", rl.Remaining),
-		slog.Duration("reset", rl.Reset))
+		slog.Bool("ok", err == nil),
+		slog.Bool("rate_limited", IsRateLimited(err)),
+	}
+	if rl, ok := c.sess.LastRateLimit(); ok {
+		attrs = append(attrs,
+			slog.Float64("used", rl.Used),
+			slog.Float64("remaining", rl.Remaining),
+			slog.Duration("reset", rl.Reset))
+	}
+	a.logger.LogAttrs(ctx, slog.LevelDebug, "reddit call", attrs...)
 }
 
 // addTool returns a Read tool of the Toolset read that runs h as the Account
