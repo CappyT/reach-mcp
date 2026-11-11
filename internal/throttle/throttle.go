@@ -51,6 +51,9 @@ type Throttle struct {
 
 type account struct {
 	limiter *rate.Limiter
+
+	mu        sync.Mutex
+	holdUntil time.Time
 }
 
 // New returns a Throttle. A nil clock selects the system clock.
@@ -65,12 +68,22 @@ func New(cfg Config, clock Clock) (*Throttle, error) {
 }
 
 // Do takes one token from the bucket of the Account, waits for it for up to
-// MaxWait, then runs fn. Past MaxWait it returns a *RateLimitedError and does not run fn.
+// MaxWait, then runs fn. Past MaxWait, or while the Account is on hold, it
+// returns a *RateLimitedError and does not run fn. When fn fails with an HTTP
+// 429, Do holds the Account (see hold.go).
 func (t *Throttle) Do(ctx context.Context, name string, fn func(context.Context) error) error {
-	if err := t.reserve(ctx, t.account(name)); err != nil {
+	a := t.account(name)
+	if err := a.held(t.clock.Now()); err != nil {
 		return err
 	}
-	return fn(ctx)
+	if err := t.reserve(ctx, a); err != nil {
+		return err
+	}
+	err := fn(ctx)
+	if isRateLimited(err) {
+		return a.hold(t.clock.Now(), err)
+	}
+	return err
 }
 
 func (t *Throttle) account(name string) *account {

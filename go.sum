@@ -1,2 +1,4 @@
+github.com/CappyT/go-reddit v0.0.0-20261111091317-421ecad1bea6 h1:c0klpkUdjL7ZWkG/6ZugjQ6gCoQgY651FW+KTZO/58E=
+github.com/CappyT/go-reddit v0.0.0-20261111091317-421ecad1bea6/go.mod h1:XJAuQPmIGTAnTgp1eAi5dAqqfXnwhWZk/ktjTHHURYY=
 golang.org/x/time v0.16.0 h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=
 golang.org/x/time v0.16.0/go.mod h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s=
