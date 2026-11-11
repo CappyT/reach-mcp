@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"reflect"
 
 	reddit "github.com/CappyT/go-reddit"
 	"github.com/CappyT/go-reddit/gql"
@@ -11,6 +12,7 @@ import (
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/throttle"
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -111,17 +113,23 @@ func (a *Adapter) logRateLimit(ctx context.Context, c *call, op string) {
 }
 
 // addTool returns a Read tool of the Toolset read that runs h as the Account
-// the Client's grant resolves from the account argument.
-func addTool[In input, Out any](a *Adapter, name, description string, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+// the Client's grant resolves from the account argument. shape, when not nil,
+// edits the tool before it is added: enums, bounds, or a hand-written output
+// schema for a type that jsonschema cannot infer.
+func addTool[In input, Out any](a *Adapter, name, description string, shape func(*mcp.Tool), h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
 	tool := access.Tool{Name: name, Platform: platform, Toolset: toolsetRead}
 	return server.Tool{
 		Tool: tool,
 		Add: func(s *mcp.Server, g *access.Grant) {
-			mcp.AddTool(s, &mcp.Tool{
+			t := &mcp.Tool{
 				Name:        name,
 				Description: description,
 				Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(true)},
-			}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+			}
+			if shape != nil {
+				shape(t)
+			}
+			mcp.AddTool(s, t, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 				var zero Out
 				ctx, cancel := context.WithTimeout(ctx, a.limits.CallDeadline)
 				defer cancel()
@@ -138,6 +146,16 @@ func addTool[In input, Out any](a *Adapter, name, description string, h func(ctx
 			})
 		},
 	}
+}
+
+// schemaFor returns the inferred JSON schema of T, for a shape function to
+// edit. T is a type of this package, so a failure is a bug.
+func schemaFor[T any]() *jsonschema.Schema {
+	s, err := jsonschema.For[T](nil)
+	if err != nil {
+		panic("reddit: schema of " + reflect.TypeFor[T]().String() + ": " + err.Error())
+	}
+	return s
 }
 
 // Tools returns every Reddit tool of this build.

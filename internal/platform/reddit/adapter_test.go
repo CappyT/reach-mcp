@@ -2,6 +2,7 @@ package reddit
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ type probeOut struct {
 // probeTool calls Whoami Ops times (at least once), or fails as Fail names
 // without calling Reddit.
 func probeTool(a *Adapter) server.Tool {
-	return addTool(a, "reddit_probe", "test tool", func(ctx context.Context, c *call, in probeIn) (probeOut, error) {
+	return addTool(a, "reddit_probe", "test tool", nil, func(ctx context.Context, c *call, in probeIn) (probeOut, error) {
 		switch in.Fail {
 		case "not_found":
 			return probeOut{}, &model.NotFoundError{Kind: "subreddit", Name: "gone"}
@@ -72,10 +73,11 @@ type adapterHarness struct {
 	cs *mcp.ClientSession
 }
 
-// newAdapterHarness serves the probe tool to a Client granted read on
-// reddit/JDoe42. burst sets the throttle burst; max_wait is 0, so a call
-// without budget fails at once.
-func newAdapterHarness(t *testing.T, burst int) *adapterHarness {
+// newAdapterHarness serves the probe tool and the given tools to a Client
+// granted read on reddit/JDoe42. burst sets the throttle burst; max_wait is 0,
+// so a call without budget fails at once. Tool tests use it as
+// newAdapterHarness(t, 10, (*Adapter).feedTool) and then importJDoe42.
+func newAdapterHarness(t *testing.T, burst int, extra ...func(*Adapter) server.Tool) *adapterHarness {
 	t.Helper()
 	h := &adapterHarness{harness: newHarness(t)}
 	limits := config.DefaultLimits
@@ -91,7 +93,11 @@ func newAdapterHarness(t *testing.T, burst int) *adapterHarness {
 		Accounts: []config.AccountRef{{Platform: "reddit", Name: "JDoe42"}},
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "reach-mcp"}, nil)
-	probeTool(h.a).Add(s, access.NewGrant(client))
+	grant := access.NewGrant(client)
+	probeTool(h.a).Add(s, grant)
+	for _, mk := range extra {
+		mk(h.a).Add(s, grant)
+	}
 	ct, st := mcp.NewInMemoryTransports()
 	ss, err := s.Connect(t.Context(), st, nil)
 	if err != nil {
@@ -116,12 +122,12 @@ func (h *adapterHarness) importJDoe42(t *testing.T) {
 	}
 }
 
-// call runs the probe tool and returns its text and whether it failed.
-func (h *adapterHarness) call(t *testing.T, args map[string]any) (string, bool) {
+// callTool runs the tool name and returns its text and whether it failed.
+func (h *adapterHarness) callTool(t *testing.T, name string, args map[string]any) (string, bool) {
 	t.Helper()
-	res, err := h.cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "reddit_probe", Arguments: args})
+	res, err := h.cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
-		t.Fatalf("CallTool: %v", err)
+		t.Fatalf("CallTool %s: %v", name, err)
 	}
 	if len(res.Content) != 1 {
 		t.Fatalf("result has %d content blocks", len(res.Content))
@@ -129,13 +135,37 @@ func (h *adapterHarness) call(t *testing.T, args map[string]any) (string, bool) 
 	return res.Content[0].(*mcp.TextContent).Text, res.IsError
 }
 
-func (h *adapterHarness) wantError(t *testing.T, args map[string]any, code string) string {
+// result runs the tool name, fails the test on a tool error, and decodes the
+// structured result into out.
+func (h *adapterHarness) result(t *testing.T, name string, args map[string]any, out any) {
 	t.Helper()
-	text, isErr := h.call(t, args)
+	text, isErr := h.callTool(t, name, args)
+	if isErr {
+		t.Fatalf("%s failed: %s", name, text)
+	}
+	if err := json.Unmarshal([]byte(text), out); err != nil {
+		t.Fatalf("%s result %q: %v", name, text, err)
+	}
+}
+
+// toolError runs the tool name and fails the test unless it fails with code.
+func (h *adapterHarness) toolError(t *testing.T, name string, args map[string]any, code string) string {
+	t.Helper()
+	text, isErr := h.callTool(t, name, args)
 	if !isErr || !strings.HasPrefix(text, code+": ") {
-		t.Fatalf("result = %q (IsError %v), want an error with code %s", text, isErr, code)
+		t.Fatalf("%s = %q (IsError %v), want an error with code %s", name, text, isErr, code)
 	}
 	return text
+}
+
+func (h *adapterHarness) call(t *testing.T, args map[string]any) (string, bool) {
+	t.Helper()
+	return h.callTool(t, "reddit_probe", args)
+}
+
+func (h *adapterHarness) wantError(t *testing.T, args map[string]any, code string) string {
+	t.Helper()
+	return h.toolError(t, "reddit_probe", args, code)
 }
 
 func TestTwoOperationsTakeTwoTokens(t *testing.T) {
@@ -271,4 +301,22 @@ func TestRateLimitHeadersAreLoggedAtDebug(t *testing.T) {
 			t.Errorf("logs miss %s:\n%s", want, logs)
 		}
 	}
+}
+
+func TestShapeSetsTheInputSchema(t *testing.T) {
+	type in struct {
+		Common
+		Sort string `json:"sort,omitempty"`
+	}
+	h := newAdapterHarness(t, 10, func(a *Adapter) server.Tool {
+		return addTool(a, "reddit_shaped", "", func(tool *mcp.Tool) {
+			s := schemaFor[in]()
+			s.Properties["sort"].Enum = []any{"new", "top"}
+			tool.InputSchema = s
+		}, func(context.Context, *call, in) (probeOut, error) { return probeOut{Names: []string{}}, nil })
+	})
+	if text, isErr := h.callTool(t, "reddit_shaped", map[string]any{"sort": "best"}); !isErr || !strings.Contains(text, "validating") {
+		t.Fatalf("a value outside the enum = %q (IsError %v), want a schema refusal", text, isErr)
+	}
+	h.result(t, "reddit_shaped", map[string]any{"sort": "top"}, &probeOut{})
 }
