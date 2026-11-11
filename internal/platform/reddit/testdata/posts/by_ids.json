@@ -1,0 +1,121 @@
+{
+ "data": {
+  "postsInfoByIds": [
+   {
+    "__typename": "SubredditPost",
+    "authorCommunityBadge": null,
+    "subreddit": {
+     "__typename": "Subreddit",
+     "id": "t5_2rc7j",
+     "name": "golang",
+     "prefixedName": "r/golang",
+     "isQuarantined": false,
+     "title": "The Go Programming Language",
+     "type": "PUBLIC",
+     "subscribersCount": 376734,
+     "isNsfw": false,
+     "isSubscribed": false,
+     "isThumbnailsEnabled": true,
+     "styles": {
+      "icon": "https://styles.redditmedia.com/t5_2rc7j/styles/communityIcon_wy4riduoe9k11.png?width=64&frame=1&auto=webp&s=b35b0d214c4c3462cd4d4e0966f04f005cbe2576",
+      "legacyIcon": null,
+      "primaryColor": null,
+      "backgroundColor": null,
+      "bannerBackgroundImage": "https://styles.redditmedia.com/t5_2rc7j/styles/bannerBackgroundImage_k15p9ugyd9k11.png?frame=1&auto=webp&s=d0fe21082f615ee236e0aff56e7f3c884565c48a",
+      "legacyPrimaryColor": null
+     },
+     "modPermissions": null,
+     "communityStatus": null,
+     "isTitleSafe": true,
+     "isUserBanned": false,
+     "tippingStatus": null,
+     "whitelistStatus": "ALL_ADS"
+    },
+    "crosspostRoot": null,
+    "id": "t3_1wa14q6",
+    "createdAt": "2026-09-07T19:01:38.988000+0000",
+    "editedAt": null,
+    "postTitle": "Small Projects",
+    "url": "https://www.reddit.com/r/golang/comments/1wa14q6/small_projects/",
+    "content": {
+     "markdown": "This is the weekly thread for Small Projects.\n\nThe point of this thread is to have looser posting standards than the main board. As such, projects are pretty much only removed from here by the mods for being completely unrelated to Go. However, Reddit often labels posts full of links as being spam, even when they are perfectly sensible things like links to projects, godocs, and an example. r/golang mods are not the ones removing things from this thread and we will allow them as we see the removals.\n\nPlease also avoid posts like \"why\", \"we've got a dozen of those\", \"that looks like AI slop\", etc. This the place to put any project people feel like sharing without worrying about those criteria.",
+     "richtext": "{\"document\":[{\"c\":[{\"e\":\"text\",\"t\":\"This is the weekly thread for Small Projects.\"}],\"e\":\"par\"},{\"c\":[{\"e\":\"text\",\"t\":\"The point of this thread is to have looser posting standards than the main board. As such, projects are pretty much only removed from here by the mods for being completely unrelated to Go. However, Reddit often labels posts full of links as being spam, even when they are perfectly sensible things like links to projects, godocs, and an example. \"},{\"e\":\"r/\",\"l\":false,\"t\":\"golang\"},{\"e\":\"text\",\"t\":\" mods are not the ones removing things from this thread and we will allow them as we see the removals.\"}],\"e\":\"par\"},{\"c\":[{\"e\":\"text\",\"t\":\"Please also avoid posts like \\\"why\\\", \\\"we've got a dozen of those\\\", \\\"that looks like AI slop\\\", etc. This the place to put any project people feel like sharing without worrying about those criteria.\"}],\"e\":\"par\"}]}",
+     "html": "This is the weekly thread for Small Projects.\nThe point of this thread is to have looser posting standards than the main board. As such, projects are pretty much only removed from here by the mods for being completely unrelated to Go. However, Reddit often labels posts full of links as being spam, even when they are perfectly sensible things like links to projects, godocs, and an example. r/golang mods are not the ones removing things from this thread and we will allow them as we see the removals.\nPlease also avoid posts like \"why\", \"we've got a dozen of those\", \"that looks like AI slop\", etc. This the place to put any project people feel like sharing without worrying about those criteria.",
+     "richtextMedia": [],
+     "preview": "This is the weekly thread for Small Projects. The point of this thread is to have looser posting standards than the main board. As such, projects are pretty much only removed from here by the mods for being completely unrelated to Go. However, Reddit often labels posts full of links as being spam, e"
+    },
+    "domain": "self.golang",
+    "isSpoiler": false,
+    "isNsfw": false,
+    "isCommercialCommunication": false,
+    "isLocked": false,
+    "isSaved": false,
+    "isHidden": false,
+    "isGildable": true,
+    "isCrosspostable": false,
+    "isScoreHidden": false,
+    "isArchived": false,
+    "isStickied": true,
+    "isPollIncluded": false,
+    "poll": null,
+    "isFollowed": false,
+    "awardings": [],
+    "isContestMode": false,
+    "distinguishedAs": null,
+    "voteState": "NONE",
+    "score": 21,
+    "commentCount": 11,
+    "crosspostCount": null,
+    "authorFlair": null,
+    "flair": {
+     "__typename": "PostFlair",
+     "type": "text",
+     "text": "Small Projects",
+     "richtext": null,
+     "textColor": "DARK",
+     "template": {
+      "id": "322afadc-76d1-11f0-a251-be750aa2fd3c",
+      "backgroundColor": "#EEDC11"
+     }
+    },
+    "authorInfo": {
+     "__typename": "Redditor",
+     "id": "t2_6l4z3",
+     "name": "AutoModerator",
+     "isBlocked": false,
+     "isCakeDayNow": false,
+     "attributes": {},
+     "iconSmall": {
+      "url": "https://styles.redditmedia.com/t5_1yz875/styles/profileIcon_klqlly9fc4l41.png?width=50&height=50&frame=1&auto=webp&crop=50%3A50%2Csmart&s=75d82dd0dc0f698f4c89f5b2b88dc2027d57c0fa"
+     },
+     "snoovatarIcon": null,
+     "profile": {
+      "isNsfw": false
+     },
+     "accountType": "USER"
+    },
+    "thumbnail": null,
+    "media": null,
+    "moderationInfo": null,
+    "suggestedCommentSort": "BLANK",
+    "permalink": "/r/golang/comments/1wa14q6/small_projects/",
+    "isSelfPost": true,
+    "postEventInfo": null,
+    "gallery": null,
+    "outboundLink": {
+     "url": "https://www.reddit.com/r/golang/comments/1wa14q6/small_projects/",
+     "expiresAt": "2026-09-09T16:47:00.131307+0000"
+    },
+    "isAuthorBlocked": false,
+    "upvoteRatio": 0.9565217391304348,
+    "crowdControlLevel": "OFF",
+    "isCrowdControlFilterEnabled": false,
+    "languageCode": "en",
+    "isTranslatable": false,
+    "isTranslated": false,
+    "translatedLanguage": null,
+    "removedByCategory": null
+   }
+  ]
+ }
+}
