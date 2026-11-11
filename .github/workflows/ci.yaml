@@ -47,10 +47,13 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # secret-envs keeps the newlines of the SSH key; the secrets input does not
       - uses: docker/build-push-action@v6
+        env:
+          GOREDDIT_DEPLOY_KEY: ${{ secrets.GOREDDIT_DEPLOY_KEY }}
         with:
           context: .
           push: true
           tags: ghcr.io/cappyt/reach-mcp:${{ github.ref_name }}
-          secrets: |
-            goreddit_key=${{ secrets.GOREDDIT_DEPLOY_KEY }}
+          secret-envs: |
+            goreddit_key=GOREDDIT_DEPLOY_KEY
