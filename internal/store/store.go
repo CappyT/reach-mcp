@@ -38,6 +38,13 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	if err := f.Close(); err != nil {
 		return nil, fmt.Errorf("store: create %s: %w", path, err)
 	}
+	// A file that already exists keeps its mode on open, so tighten it and
+	// any -wal and -shm left by an earlier process.
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Chmod(p, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("store: chmod %s: %w", p, err)
+		}
+	}
 	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
 	sqldb, err := sql.Open("sqlite", dsn)
 	if err != nil {
