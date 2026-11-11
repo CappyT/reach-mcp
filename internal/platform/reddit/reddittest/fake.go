@@ -44,6 +44,7 @@ type Fake struct {
 	subject    string
 	ttl        time.Duration
 	ops        map[string]Response
+	queued     map[string][]Response
 	header     http.Header
 	requests   int
 	mints      int
@@ -60,6 +61,7 @@ func New(t testing.TB) *Fake {
 		subject:     auth.SubjectUser,
 		ttl:         24 * time.Hour,
 		ops:         map[string]Response{},
+		queued:      map[string][]Response{},
 		opCalls:     map[string]int{},
 	}
 	mux := http.NewServeMux()
@@ -120,6 +122,14 @@ func (f *Fake) SetOperation(name string, r Response) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ops[name] = r
+}
+
+// QueueOperation makes the next call of operation name answer r, before any
+// response that SetOperation set. Queued responses answer in order, once each.
+func (f *Fake) QueueOperation(name string, r Response) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.queued[name] = append(f.queued[name], r)
 }
 
 // SetHeader adds h, such as x-ratelimit-* headers, to every response.
@@ -221,6 +231,10 @@ func (f *Fake) handleGQL(w http.ResponseWriter, r *http.Request) {
 	f.requests++
 	f.opCalls[op]++
 	canned, ok := f.ops[op]
+	if q := f.queued[op]; len(q) > 0 {
+		canned, ok = q[0], true
+		f.queued[op] = q[1:]
+	}
 	user := f.tokenUsers[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 	f.mu.Unlock()
 

@@ -1,0 +1,56 @@
+package tools
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestCut(t *testing.T) {
+	tests := []struct {
+		in      string
+		n       int
+		want    string
+		wantCut bool
+	}{
+		{"hello", 10, "hello", false},
+		{"hello", 5, "hello", false},
+		{"hello", 3, "hel", true},
+		{"àèìòù", 2, "àè", true},
+		{"anything", 0, "anything", false},
+	}
+	for _, tc := range tests {
+		got, cut := Cut(tc.in, tc.n)
+		if got != tc.want || cut != tc.wantCut {
+			t.Errorf("Cut(%q, %d) = %q, %v; want %q, %v", tc.in, tc.n, got, cut, tc.want, tc.wantCut)
+		}
+	}
+}
+
+func TestPageTokenRoundTrip(t *testing.T) {
+	type page struct {
+		After string `json:"a"`
+	}
+	tok := EncodePageToken(page{After: "t3_abc"})
+	if strings.ContainsAny(tok, "+/=") {
+		t.Errorf("token %q is not base64url without padding", tok)
+	}
+	var got page
+	if err := DecodePageToken(tok, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.After != "t3_abc" {
+		t.Errorf("round trip = %+v", got)
+	}
+}
+
+func TestBadPageTokenIsInvalidArgument(t *testing.T) {
+	var v struct{}
+	for _, tok := range []string{"!!!", "bm90IGpzb24"} {
+		err := DecodePageToken(tok, &v)
+		e, ok := errors.AsType[*Error](err)
+		if !ok || e.Code != CodeInvalidArgument {
+			t.Errorf("DecodePageToken(%q) = %v, want invalid_argument", tok, err)
+		}
+	}
+}

@@ -1,0 +1,146 @@
+package reddit
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	reddit "github.com/CappyT/go-reddit"
+	"github.com/CappyT/go-reddit/gql"
+	"github.com/CappyT/reach-mcp/internal/access"
+	"github.com/CappyT/reach-mcp/internal/config"
+	"github.com/CappyT/reach-mcp/internal/server"
+	"github.com/CappyT/reach-mcp/internal/throttle"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// toolsetRead is the Toolset of every tool in this change.
+const toolsetRead = "read"
+
+// Adapter serves the Reddit tools. Every go-reddit operation of a tool call
+// runs through the Account's throttle, and every tool call under the call
+// deadline.
+type Adapter struct {
+	sessions *Sessions
+	throttle *throttle.Throttle
+	limits   config.Limits
+	logger   *slog.Logger
+}
+
+// NewAdapter builds the adapter on sessions with the config limits. A nil
+// clock selects the system clock.
+func NewAdapter(sessions *Sessions, limits config.Limits, logger *slog.Logger, clock throttle.Clock) (*Adapter, error) {
+	th, err := throttle.New(throttle.Config{
+		RatePerMinute: limits.RatePerMinute,
+		Burst:         limits.Burst,
+		MaxWait:       limits.MaxWait,
+		IsRateLimited: IsRateLimited,
+		WindowEnd:     WindowEnd,
+	}, clock)
+	if err != nil {
+		return nil, err
+	}
+	return &Adapter{sessions: sessions, throttle: th, limits: limits, logger: logger}, nil
+}
+
+// Common holds the arguments every Reddit tool takes.
+type Common struct {
+	Account     string `json:"account,omitempty" jsonschema:"Reddit Account to act as; defaults to the Client's default Account"`
+	IncludeNSFW bool   `json:"include_nsfw,omitempty" jsonschema:"include items marked NSFW; default false"`
+}
+
+func (c Common) common() Common { return c }
+
+// input is the constraint of every tool's argument struct, which embeds Common.
+type input interface{ common() Common }
+
+// call is one tool call as one Account.
+type call struct {
+	a       *Adapter
+	account string
+	nsfw    bool
+	gen     uint64
+	sess    *reddit.Session
+}
+
+// do runs one go-reddit operation: one throttle token, then fn on the
+// Session's GraphQL client. The first operation of a call resolves the
+// Session inside its token, so a mint 429 holds the Account. On
+// NOT_AUTHENTICATED, do mints once from the cookie and retries fn once.
+func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, gc *gql.Client) error) error {
+	err := c.a.throttle.Do(ctx, c.account, func(ctx context.Context) error {
+		if c.sess == nil {
+			c.gen = c.a.sessions.Generation(c.account)
+			sess, err := c.a.sessions.Session(ctx, c.account)
+			if err != nil {
+				return err
+			}
+			c.sess = sess
+		}
+		stale, err := c.sess.Token(ctx)
+		if err != nil {
+			return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, err))
+		}
+		err = fn(ctx, c.sess.GQL())
+		if errors.Is(err, gql.ErrNotAuthenticated) && !IsRateLimited(err) {
+			if rerr := c.sess.Refresh(ctx, stale); rerr != nil {
+				return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, rerr))
+			}
+			err = fn(ctx, c.sess.GQL())
+		}
+		c.a.logRateLimit(ctx, c, op)
+		return err
+	})
+	return c.a.sessions.Check(ctx, c.account, c.gen, err)
+}
+
+func (a *Adapter) logRateLimit(ctx context.Context, c *call, op string) {
+	if !a.logger.Enabled(ctx, slog.LevelDebug) {
+		return
+	}
+	rl, ok := c.sess.LastRateLimit()
+	if !ok {
+		return
+	}
+	a.logger.LogAttrs(ctx, slog.LevelDebug, "reddit rate limit",
+		slog.String("account", c.account),
+		slog.String("op", op),
+		slog.Float64("used", rl.Used),
+		slog.Float64("remaining", rl.Remaining),
+		slog.Duration("reset", rl.Reset))
+}
+
+// addTool returns a Read tool of the Toolset read that runs h as the Account
+// the Client's grant resolves from the account argument.
+func addTool[In input, Out any](a *Adapter, name, description string, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	tool := access.Tool{Name: name, Platform: platform, Toolset: toolsetRead}
+	return server.Tool{
+		Tool: tool,
+		Add: func(s *mcp.Server, g *access.Grant) {
+			mcp.AddTool(s, &mcp.Tool{
+				Name:        name,
+				Description: description,
+				Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(true)},
+			}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+				var zero Out
+				ctx, cancel := context.WithTimeout(ctx, a.limits.CallDeadline)
+				defer cancel()
+				args := in.common()
+				account, err := g.ResolveAccount(platform, args.Account)
+				if err != nil {
+					return nil, zero, err
+				}
+				out, err := h(ctx, &call{a: a, account: account, nsfw: args.IncludeNSFW}, in)
+				if err != nil {
+					return nil, zero, a.toolError(ctx, account, err)
+				}
+				return nil, out, nil
+			})
+		},
+	}
+}
+
+// Tools returns every Reddit tool of this build.
+func (a *Adapter) Tools() []server.Tool {
+	return nil
+}

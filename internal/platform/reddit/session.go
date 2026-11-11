@@ -18,28 +18,21 @@ import (
 	rstore "github.com/CappyT/go-reddit/store"
 
 	"github.com/CappyT/reach-mcp/internal/store"
+	"github.com/CappyT/reach-mcp/internal/tools"
 )
 
 const platform = "reddit"
 
 // Error codes of the error convention in design.md.
 const (
-	CodeNeedsImport = "needs_import"
-	CodeRateLimited = "rate_limited"
-	CodeUpstream    = "upstream"
-	CodeInternal    = "internal"
+	CodeNeedsImport = tools.CodeNeedsImport
+	CodeRateLimited = tools.CodeRateLimited
+	CodeUpstream    = tools.CodeUpstream
+	CodeInternal    = tools.CodeInternal
 )
 
-// CodeError is a failed call whose message starts with a stable code. The
-// message never holds a response body; Unwrap gives the cause.
-type CodeError struct {
-	Code string
-	Msg  string
-	Err  error
-}
-
-func (e *CodeError) Error() string { return e.Code + ": " + e.Msg }
-func (e *CodeError) Unwrap() error { return e.Err }
+// CodeError is a failed call whose message starts with a stable code.
+type CodeError = tools.Error
 
 // Sessions resolves Reddit Accounts to go-reddit Sessions and stops traffic
 // for Accounts whose session Reddit rejected.
@@ -127,6 +120,9 @@ func (s *Sessions) imported(account string) {
 func (s *Sessions) Check(ctx context.Context, account string, gen uint64, err error) error {
 	if err == nil {
 		return nil
+	}
+	if _, coded := errors.AsType[*CodeError](err); coded {
+		return err
 	}
 	reason := deadReason(err)
 	if reason != "" && s.Generation(account) != gen {
