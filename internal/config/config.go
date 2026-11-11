@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -47,8 +48,11 @@ func (a *AccountRef) UnmarshalYAML(n *yaml.Node) error {
 		return err
 	}
 	platform, name, ok := strings.Cut(s, "/")
-	if !ok || platform == "" || name == "" || strings.Contains(name, "/") {
+	if !ok || platform == "" || name == "" || strings.Contains(name, "/") || strings.ContainsFunc(name, unicode.IsSpace) {
 		return fmt.Errorf("line %d: account %q is not <platform>/<account>", n.Line, s)
+	}
+	if !knownPlatforms[platform] {
+		return fmt.Errorf("line %d: account %q: unknown platform %q", n.Line, s, platform)
 	}
 	*a = AccountRef{Platform: platform, Name: name}
 	return nil
@@ -71,6 +75,9 @@ var DefaultLimits = Limits{
 	BodyCut:       4000,
 }
 
+// knownPlatforms lists the Platforms this build has an adapter for.
+var knownPlatforms = map[string]bool{"reddit": true}
+
 var (
 	clientName = regexp.MustCompile(`^[a-z0-9-]+$`)
 	sha256Hex  = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -86,6 +93,10 @@ func Parse(r io.Reader) (*Config, error) {
 			return nil, errors.New("config: empty")
 		}
 		return nil, fmt.Errorf("config: %w", err)
+	}
+	var extra yaml.Node
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return nil, errors.New("config: holds more than one YAML document")
 	}
 	if err := c.validate(); err != nil {
 		return nil, fmt.Errorf("config: %w", err)

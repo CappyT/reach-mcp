@@ -64,6 +64,9 @@ func TestParseRejects(t *testing.T) {
 		"account without slash": {client("    accounts: [JDoe42]\n"), `"JDoe42" is not <platform>/<account>`},
 		"account empty name":    {client("    accounts: [reddit/]\n"), "is not <platform>/<account>"},
 		"account two slashes":   {client("    accounts: [reddit/a/b]\n"), "is not <platform>/<account>"},
+		"unknown platform":      {client("    accounts: [Reddit/JDoe42]\n"), "unknown platform"},
+		"space in account":      {client("    accounts: [\"reddit/ JDoe42\"]\n"), "is not <platform>/<account>"},
+		"two documents":         {client("    accounts: [reddit/JDoe42]\n") + "---\nbogus: 1\n", "more than one YAML document"},
 		"default outside grant": {client("    accounts: [reddit/JDoe42]\n    default_accounts: {reddit: other}\n"), "default account reddit/other is not in accounts"},
 		"default without account": {
 			client("    default_accounts: {reddit: JDoe42}\n"), "default account reddit/JDoe42 is not in accounts",
