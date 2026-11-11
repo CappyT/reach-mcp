@@ -1,23 +1,9 @@
 package throttle
 
-import (
-	"errors"
-	"time"
+import "time"
 
-	"github.com/CappyT/go-reddit/auth"
-	"github.com/CappyT/go-reddit/gql"
-)
-
-// Reddit counts GraphQL requests in fixed wall-clock windows of this length.
-const window = 10 * time.Minute
-
-func isRateLimited(err error) bool {
-	return errors.Is(err, gql.ErrRateLimited) || errors.Is(err, auth.ErrRateLimited)
-}
-
-// hold blocks the Account until the next window starts and returns the error for the call that hit the 429.
-func (a *account) hold(now time.Time, cause error) error {
-	until := now.Truncate(window).Add(window)
+// hold blocks the Account until the given time and returns the error for the call that hit the 429.
+func (a *account) hold(until time.Time, cause error) error {
 	a.mu.Lock()
 	if until.After(a.holdUntil) {
 		a.holdUntil = until

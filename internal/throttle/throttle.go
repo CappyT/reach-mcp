@@ -24,6 +24,11 @@ type Config struct {
 	Burst         int
 	// MaxWait is the longest a single Do waits for budget.
 	MaxWait time.Duration
+	// IsRateLimited reports whether an error is the Platform's HTTP 429.
+	IsRateLimited func(error) bool
+	// WindowEnd returns when the Platform's rate-limit window that holds now
+	// ends. A 429 holds the Account until then.
+	WindowEnd func(now time.Time) time.Time
 }
 
 // RateLimitedError reports that a call was refused for rate reasons.
@@ -61,6 +66,9 @@ func New(cfg Config, clock Clock) (*Throttle, error) {
 	if cfg.RatePerMinute < 1 || cfg.Burst < 1 {
 		return nil, errors.New("throttle: rate_per_minute and burst must be at least 1")
 	}
+	if cfg.IsRateLimited == nil || cfg.WindowEnd == nil {
+		return nil, errors.New("throttle: IsRateLimited and WindowEnd are required")
+	}
 	if clock == nil {
 		clock = systemClock{}
 	}
@@ -80,8 +88,8 @@ func (t *Throttle) Do(ctx context.Context, name string, fn func(context.Context)
 		return err
 	}
 	err := fn(ctx)
-	if isRateLimited(err) {
-		return a.hold(t.clock.Now(), err)
+	if err != nil && t.cfg.IsRateLimited(err) {
+		return a.hold(t.cfg.WindowEnd(t.clock.Now()), err)
 	}
 	return err
 }
@@ -111,6 +119,11 @@ func (t *Throttle) reserve(ctx context.Context, a *account) error {
 	}
 	if delay > 0 {
 		if err := t.clock.Sleep(ctx, delay); err != nil {
+			r.CancelAt(t.clock.Now())
+			return err
+		}
+		// A 429 on another call can start a hold while this one sleeps.
+		if err := a.held(t.clock.Now()); err != nil {
 			r.CancelAt(t.clock.Now())
 			return err
 		}

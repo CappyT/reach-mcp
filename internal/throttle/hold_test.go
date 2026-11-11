@@ -3,11 +3,9 @@ package throttle
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
-
-	"github.com/CappyT/go-reddit/auth"
-	"github.com/CappyT/go-reddit/gql"
 )
 
 func TestHoldUntilNextWindow(t *testing.T) {
@@ -15,8 +13,8 @@ func TestHoldUntilNextWindow(t *testing.T) {
 		name string
 		err  error
 	}{
-		{"query 429", errors.Join(gql.ErrRateLimited, errors.New("http 429"))},
-		{"mint 429", auth.ErrRateLimited},
+		{"bare 429", errTest429},
+		{"wrapped 429", fmt.Errorf("query: %w", errTest429)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -60,7 +58,7 @@ func TestHoldIsPerAccount(t *testing.T) {
 	clock := newFakeClock(time.Date(2026, 11, 11, 10, 3, 0, 0, time.UTC))
 	th := newThrottle(t, Config{RatePerMinute: 600, Burst: 10, MaxWait: time.Second}, clock)
 
-	_ = th.Do(t.Context(), "a", func(context.Context) error { return gql.ErrRateLimited })
+	_ = th.Do(t.Context(), "a", func(context.Context) error { return errTest429 })
 
 	called := false
 	if err := th.Do(t.Context(), "b", func(context.Context) error { called = true; return nil }); err != nil || !called {
@@ -77,4 +75,36 @@ func TestOtherErrorsDoNotHold(t *testing.T) {
 		t.Fatalf("err = %v, want the original error", err)
 	}
 	mustDo(t, th, "a")
+}
+
+// hookClock runs onSleep once, at the start of the first Sleep.
+type hookClock struct {
+	*fakeClock
+	onSleep func()
+}
+
+func (c *hookClock) Sleep(ctx context.Context, d time.Duration) error {
+	if f := c.onSleep; f != nil {
+		c.onSleep = nil
+		f()
+	}
+	return c.fakeClock.Sleep(ctx, d)
+}
+
+func TestWaiterFailsWhenAHoldStartsDuringItsWait(t *testing.T) {
+	clock := &hookClock{fakeClock: newFakeClock(time.Date(2026, 11, 11, 10, 3, 0, 0, time.UTC))}
+	th := newThrottle(t, Config{RatePerMinute: 60, Burst: 1, MaxWait: 10 * time.Second}, clock)
+	mustDo(t, th, "a") // empties the bucket: the next call waits
+
+	clock.onSleep = func() {
+		_ = th.Do(t.Context(), "a", func(context.Context) error { return errTest429 })
+	}
+	ran := false
+	err := th.Do(t.Context(), "a", func(context.Context) error { ran = true; return nil })
+	if _, ok := errors.AsType[*RateLimitedError](err); !ok {
+		t.Fatalf("err = %v, want RateLimitedError", err)
+	}
+	if ran {
+		t.Fatal("the waiting call reached the Platform during the hold")
+	}
 }

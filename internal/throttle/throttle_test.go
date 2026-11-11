@@ -47,8 +47,19 @@ func (c *fakeClock) Slept() time.Duration {
 
 var start = time.Date(2026, 11, 11, 10, 0, 0, 0, time.UTC)
 
+// errTest429 stands for a Platform's HTTP 429 in these tests.
+var errTest429 = errors.New("http 429")
+
+// newThrottle fills the Platform hooks with a test 429 and a 10-minute
+// wall-clock window when cfg leaves them empty.
 func newThrottle(t *testing.T, cfg Config, clock Clock) *Throttle {
 	t.Helper()
+	if cfg.IsRateLimited == nil {
+		cfg.IsRateLimited = func(err error) bool { return errors.Is(err, errTest429) }
+	}
+	if cfg.WindowEnd == nil {
+		cfg.WindowEnd = func(now time.Time) time.Time { return now.Truncate(10 * time.Minute).Add(10 * time.Minute) }
+	}
 	th, err := New(cfg, clock)
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +159,16 @@ func TestCanceledWaitReturnsToken(t *testing.T) {
 }
 
 func TestNewRejectsEmptyLimits(t *testing.T) {
-	for _, cfg := range []Config{{Burst: 1}, {RatePerMinute: 1}} {
+	hooks := Config{
+		IsRateLimited: func(error) bool { return false },
+		WindowEnd:     func(now time.Time) time.Time { return now },
+	}
+	for _, cfg := range []Config{
+		{Burst: 1, IsRateLimited: hooks.IsRateLimited, WindowEnd: hooks.WindowEnd},
+		{RatePerMinute: 1, IsRateLimited: hooks.IsRateLimited, WindowEnd: hooks.WindowEnd},
+		{RatePerMinute: 1, Burst: 1, WindowEnd: hooks.WindowEnd},
+		{RatePerMinute: 1, Burst: 1, IsRateLimited: hooks.IsRateLimited},
+	} {
 		if _, err := New(cfg, nil); err == nil {
 			t.Fatalf("New(%+v) succeeded", cfg)
 		}
