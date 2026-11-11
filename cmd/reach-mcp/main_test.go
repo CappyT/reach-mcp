@@ -1,8 +1,8 @@
 package main
 
 import (
-	"errors"
 	"io"
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -29,6 +29,7 @@ func TestServeDefaults(t *testing.T) {
 		DB:          "/data/reach.db",
 		AdminSocket: "/run/reach-mcp/admin.sock",
 		Listen:      ":8080",
+		LogLevel:    slog.LevelInfo,
 	}
 	if got != want {
 		t.Errorf("serve defaults = %+v, want %+v", got, want)
@@ -88,9 +89,6 @@ func TestArgumentErrors(t *testing.T) {
 			err := run(t.Context(), tc.args, io.Discard, io.Discard)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want it to mention %q", err, tc.want)
-			}
-			if errors.Is(err, errNotImplemented) {
-				t.Fatalf("err = %v: the arguments were accepted", err)
 			}
 		})
 	}

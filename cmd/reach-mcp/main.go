@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -31,15 +32,12 @@ commands:
 Run "reach-mcp <command> -h" for the flags of a command.
 `
 
-// errNotImplemented marks a subcommand whose flags exist but whose behaviour
-// lands in a later task of the phase 1 change.
-var errNotImplemented = errors.New("not implemented yet")
-
 type serveOptions struct {
 	Config      string
 	DB          string
 	AdminSocket string
 	Listen      string
+	LogLevel    slog.Level
 }
 
 type accountImportOptions struct {
@@ -76,10 +74,11 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		fmt.Fprint(out, usage)
 		return nil
 	case "serve":
-		if _, err := parseServe(rest, errOut); err != nil {
+		o, err := parseServe(rest, errOut)
+		if err != nil {
 			return err
 		}
-		return fmt.Errorf("serve: %w", errNotImplemented)
+		return runServe(ctx, o, serveDeps{logOut: out})
 	case "account":
 		return runAccount(ctx, rest, os.Stdin, out, errOut)
 	case "token":
@@ -119,6 +118,7 @@ func parseServe(args []string, errOut io.Writer) (serveOptions, error) {
 	fs.StringVar(&o.DB, "db", defaultDB, "path of the SQLite database")
 	fs.StringVar(&o.AdminSocket, "admin-socket", defaultAdminSocket, "path of the admin Unix socket")
 	fs.StringVar(&o.Listen, "listen", defaultListen, "address of the MCP HTTP listener")
+	fs.TextVar(&o.LogLevel, "log-level", slog.LevelInfo, "lowest log level: debug, info, warn or error")
 	if err := fs.Parse(args); err != nil {
 		return o, err
 	}

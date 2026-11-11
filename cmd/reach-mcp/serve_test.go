@@ -1,0 +1,191 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/CappyT/reach-mcp/internal/platform/reddit/reddittest"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+const e2eToken = "e2e-client-token"
+
+// readTools are the six tools of this change.
+var readTools = []string{
+	"reddit_get_comments",
+	"reddit_get_feed",
+	"reddit_get_posts",
+	"reddit_get_subreddit",
+	"reddit_get_user",
+	"reddit_search",
+}
+
+type serveHarness struct {
+	fake   *reddittest.Fake
+	url    string
+	socket string
+	logs   *syncBuffer
+	stop   context.CancelFunc
+	done   chan error
+}
+
+type syncBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// startServe runs serve on a free port with the fake Reddit and one Client,
+// claude-code, granted read on reddit/JDoe42.
+func startServe(t *testing.T) *serveHarness {
+	t.Helper()
+	dir := t.TempDir()
+	sum := sha256.Sum256([]byte(e2eToken))
+	cfg := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(cfg, []byte(`clients:
+  - name: claude-code
+    token_sha256: `+hex.EncodeToString(sum[:])+`
+    accounts: [reddit/JDoe42]
+    toolsets: [read]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := &serveHarness{
+		fake:   reddittest.New(t),
+		socket: filepath.Join(dir, "admin.sock"),
+		logs:   &syncBuffer{},
+		done:   make(chan error, 1),
+	}
+	ready := make(chan string, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	h.stop = cancel
+	o := serveOptions{Config: cfg, DB: filepath.Join(dir, "reach.db"), AdminSocket: h.socket, Listen: "127.0.0.1:0"}
+	go func() {
+		h.done <- runServe(ctx, o, serveDeps{
+			logOut:     h.logs,
+			redditOpts: h.fake.Options(),
+			ready:      func(addr string) { ready <- addr },
+		})
+	}()
+	select {
+	case addr := <-ready:
+		h.url = "http://" + addr
+	case err := <-h.done:
+		t.Fatalf("serve stopped at start: %v\n%s", err, h.logs.String())
+	case <-time.After(10 * time.Second):
+		t.Fatal("serve did not start")
+	}
+	t.Cleanup(func() {
+		cancel()
+		<-h.done
+	})
+	return h
+}
+
+func (h *serveHarness) importJDoe42(t *testing.T) {
+	t.Helper()
+	h.fake.SetCookieUser("cookie-jdoe42", "JDoe42")
+	o := accountImportOptions{Platform: "reddit", Account: "JDoe42", AdminSocket: h.socket}
+	if err := runAccountImport(t.Context(), o, strings.NewReader("cookie-jdoe42"), io.Discard); err != nil {
+		t.Fatalf("account import: %v", err)
+	}
+}
+
+type bearer struct{ token string }
+
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func (h *serveHarness) connect(t *testing.T) *mcp.ClientSession {
+	t.Helper()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "e2e"}, nil).Connect(t.Context(), &mcp.StreamableClientTransport{
+		Endpoint:   h.url + "/mcp",
+		HTTPClient: &http.Client{Transport: bearer{e2eToken}},
+	}, nil)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	return cs
+}
+
+func TestServeAnswersHealthzAndRefusesNoToken(t *testing.T) {
+	h := startServe(t)
+	for path, want := range map[string]int{"/healthz": http.StatusOK, "/mcp": http.StatusUnauthorized} {
+		res, err := http.Post(h.url+path, "application/json", strings.NewReader(`{}`))
+		if path == "/healthz" {
+			res, err = http.Get(h.url + path)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("%s = %d, want %d", path, res.StatusCode, want)
+		}
+	}
+}
+
+func TestServeListsTheSixReadToolsWithTypedSchemas(t *testing.T) {
+	h := startServe(t)
+	h.importJDoe42(t)
+	res, err := h.connect(t).ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range res.Tools {
+		names = append(names, tool.Name)
+		if tool.InputSchema == nil || tool.OutputSchema == nil {
+			t.Errorf("%s lacks a typed input or output schema", tool.Name)
+		}
+		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+			t.Errorf("%s is not declared read-only", tool.Name)
+		}
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, readTools) {
+		t.Errorf("tools/list = %v, want %v", names, readTools)
+	}
+}
+
+func TestServeStopsOnCancel(t *testing.T) {
+	h := startServe(t)
+	h.stop()
+	select {
+	case err := <-h.done:
+		h.done <- err // for the cleanup
+		if err != nil {
+			t.Errorf("serve = %v, want a clean stop", err)
+		}
+	case <-time.After(shutdownGrace + 5*time.Second):
+		t.Fatal("serve did not stop")
+	}
+	if !strings.Contains(h.logs.String(), `"msg":"stopped"`) {
+		t.Errorf("no stop line in the logs:\n%s", h.logs.String())
+	}
+}
