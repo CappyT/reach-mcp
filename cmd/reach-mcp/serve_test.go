@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -187,5 +188,43 @@ func TestServeStopsOnCancel(t *testing.T) {
 	}
 	if !strings.Contains(h.logs.String(), `"msg":"stopped"`) {
 		t.Errorf("no stop line in the logs:\n%s", h.logs.String())
+	}
+}
+
+func TestServeFeedReturnsPosts(t *testing.T) {
+	h := startServe(t)
+	h.importJDoe42(t)
+	fixture := func(name string) reddittest.Response {
+		b, err := os.ReadFile(filepath.Join("..", "..", "internal", "platform", "reddit", "testdata", "feed", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return reddittest.Response{Body: string(b)}
+	}
+	h.fake.SetOperation("SubredditFeedSdui", fixture("page.json"))
+	h.fake.SetOperation("PostsByIds", fixture("hydrate_page.json"))
+
+	res, err := h.connect(t).CallTool(t.Context(), &mcp.CallToolParams{
+		Name:      "reddit_get_feed",
+		Arguments: map[string]any{"source": "subreddit", "name": "golang"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := res.Content[0].(*mcp.TextContent).Text
+	if res.IsError {
+		t.Fatalf("reddit_get_feed failed: %s", text)
+	}
+	var out struct {
+		Posts []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"posts"`
+	}
+	if err := json.Unmarshal([]byte(text), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Posts) == 0 || out.Posts[0].ID == "" || out.Posts[0].Title == "" {
+		t.Fatalf("reddit_get_feed returned no usable posts: %s", text)
 	}
 }

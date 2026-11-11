@@ -160,5 +160,11 @@ func schemaFor[T any]() *jsonschema.Schema {
 
 // Tools returns every Reddit tool of this build.
 func (a *Adapter) Tools() []server.Tool {
-	return nil
+	return []server.Tool{
+		a.feedTool(),
+		a.postsTool(),
+		a.commentsTool(),
+		a.subredditTool(),
+		a.userTool(),
+	}
 }
