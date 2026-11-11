@@ -1,0 +1,1 @@
+{"data":{"subredditInfoByName":{"__typename":"Subreddit","siteRules":[{"__typename":"SiteRule","ruleText":"Spam"}],"rules":[{"__typename":"SubredditRule","name":"Be friendly and welcoming.","content":{"html":"<p>Be kind.</p>"}},{"__typename":"SubredditRule","name":"Be patient.","content":null}]}}}
