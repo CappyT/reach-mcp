@@ -83,7 +83,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	case "account":
 		return runAccount(rest, errOut)
 	case "token":
-		return runToken(rest, errOut)
+		return runToken(rest, os.Stdin, out, errOut)
 	default:
 		fmt.Fprint(errOut, usage)
 		return fmt.Errorf("unknown command %q", cmd)
@@ -108,20 +108,6 @@ func runAccount(args []string, errOut io.Writer) error {
 	default:
 		return fmt.Errorf("account: unknown subcommand %q (want import or list)", sub)
 	}
-}
-
-func runToken(args []string, errOut io.Writer) error {
-	if len(args) == 0 || args[0] != "hash" {
-		return errors.New("token: the only subcommand is hash")
-	}
-	fs := newFlagSet("token hash", errOut)
-	if err := fs.Parse(args[1:]); err != nil {
-		return err
-	}
-	if fs.NArg() != 0 {
-		return errors.New("token hash: takes no arguments; it reads the token from stdin")
-	}
-	return fmt.Errorf("token hash: %w", errNotImplemented)
 }
 
 func parseServe(args []string, errOut io.Writer) (serveOptions, error) {
