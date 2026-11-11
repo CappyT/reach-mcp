@@ -81,7 +81,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		}
 		return fmt.Errorf("serve: %w", errNotImplemented)
 	case "account":
-		return runAccount(rest, errOut)
+		return runAccount(ctx, rest, os.Stdin, out, errOut)
 	case "token":
 		return runToken(rest, errOut)
 	default:
@@ -90,21 +90,23 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 }
 
-func runAccount(args []string, errOut io.Writer) error {
+func runAccount(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("account: a subcommand is required (import or list)")
 	}
 	switch sub, rest := args[0], args[1:]; sub {
 	case "import":
-		if _, err := parseAccountImport(rest, errOut); err != nil {
+		o, err := parseAccountImport(rest, errOut)
+		if err != nil {
 			return err
 		}
-		return fmt.Errorf("account import: %w", errNotImplemented)
+		return runAccountImport(ctx, o, in, out)
 	case "list":
-		if _, err := parseAccountList(rest, errOut); err != nil {
+		o, err := parseAccountList(rest, errOut)
+		if err != nil {
 			return err
 		}
-		return fmt.Errorf("account list: %w", errNotImplemented)
+		return runAccountList(ctx, o, out)
 	default:
 		return fmt.Errorf("account: unknown subcommand %q (want import or list)", sub)
 	}
