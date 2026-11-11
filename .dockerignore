@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.serena
+.idea
+.vscode
+docs
+openspec
+/reach-mcp
+**/testdata
+**/*_test.go
+*.md
+Dockerfile
+.dockerignore
