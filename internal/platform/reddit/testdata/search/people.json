@@ -1,0 +1,6 @@
+{"data":{"search":{"general":{"authors":{
+ "pageInfo":{"hasNextPage":true,"endCursor":"people-2"},
+ "edges":[
+  {"node":{"__typename":"Redditor","id":"t2_1","name":"spez","profile":{"isNsfw":false,"createdAt":"2005-06-06T00:00:00.000000+0000"},"karma":{"total":1000}}},
+  {"node":{"__typename":"Redditor","id":"t2_2","name":"adultuser","profile":{"isNsfw":true,"createdAt":"2020-01-01T00:00:00.000000+0000"},"karma":{"total":50}}}
+ ]}}}}}
