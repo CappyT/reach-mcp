@@ -1,0 +1,121 @@
+// Package throttle limits Platform requests per Account.
+package throttle
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"golang.org/x/time/rate"
+)
+
+// Clock is the time source of a Throttle. Tests inject a fake one.
+type Clock interface {
+	Now() time.Time
+	// Sleep blocks for d or until ctx is done, and returns ctx.Err() in the second case.
+	Sleep(ctx context.Context, d time.Duration) error
+}
+
+// Config holds the limits of one Throttle. They apply to each Account.
+type Config struct {
+	RatePerMinute int
+	Burst         int
+	// MaxWait is the longest a single Do waits for budget.
+	MaxWait time.Duration
+}
+
+// RateLimitedError reports that a call was refused for rate reasons.
+type RateLimitedError struct {
+	// RetryAt is the earliest time a retry can succeed.
+	RetryAt time.Time
+	cause   error
+}
+
+func (e *RateLimitedError) Error() string {
+	return "rate_limited: retry after " + e.RetryAt.UTC().Format(time.RFC3339)
+}
+
+// Unwrap returns the Platform error that caused a hold, or nil.
+func (e *RateLimitedError) Unwrap() error { return e.cause }
+
+// Throttle holds one request bucket per Account.
+type Throttle struct {
+	cfg   Config
+	clock Clock
+
+	mu       sync.Mutex
+	accounts map[string]*account
+}
+
+type account struct {
+	limiter *rate.Limiter
+}
+
+// New returns a Throttle. A nil clock selects the system clock.
+func New(cfg Config, clock Clock) (*Throttle, error) {
+	if cfg.RatePerMinute < 1 || cfg.Burst < 1 {
+		return nil, errors.New("throttle: rate_per_minute and burst must be at least 1")
+	}
+	if clock == nil {
+		clock = systemClock{}
+	}
+	return &Throttle{cfg: cfg, clock: clock, accounts: make(map[string]*account)}, nil
+}
+
+// Do takes one token from the bucket of the Account, waits for it for up to
+// MaxWait, then runs fn. Past MaxWait it returns a *RateLimitedError and does not run fn.
+func (t *Throttle) Do(ctx context.Context, name string, fn func(context.Context) error) error {
+	if err := t.reserve(ctx, t.account(name)); err != nil {
+		return err
+	}
+	return fn(ctx)
+}
+
+func (t *Throttle) account(name string) *account {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	a, ok := t.accounts[name]
+	if !ok {
+		limit := rate.Limit(float64(t.cfg.RatePerMinute) / 60)
+		a = &account{limiter: rate.NewLimiter(limit, t.cfg.Burst)}
+		t.accounts[name] = a
+	}
+	return a
+}
+
+func (t *Throttle) reserve(ctx context.Context, a *account) error {
+	now := t.clock.Now()
+	r := a.limiter.ReserveN(now, 1)
+	if !r.OK() {
+		return fmt.Errorf("throttle: reservation refused")
+	}
+	delay := r.DelayFrom(now)
+	if delay > t.cfg.MaxWait {
+		r.CancelAt(now)
+		return &RateLimitedError{RetryAt: now.Add(delay)}
+	}
+	if delay > 0 {
+		if err := t.clock.Sleep(ctx, delay); err != nil {
+			r.CancelAt(t.clock.Now())
+			return err
+		}
+	}
+	return nil
+}
+
+type systemClock struct{}
+
+func (systemClock) Now() time.Time { return time.Now() }
+
+func (systemClock) Sleep(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
