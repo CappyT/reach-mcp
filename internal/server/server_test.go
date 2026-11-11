@@ -205,6 +205,23 @@ func TestSessionIDWithAnotherClientsToken(t *testing.T) {
 	}
 }
 
+func TestSchemaRefusalGetsTheInvalidArgumentCode(t *testing.T) {
+	url, calls := newTestServer(t)
+	res, err := connect(t, url, "cc").CallTool(t.Context(), &mcp.CallToolParams{
+		Name: "reddit_stub", Arguments: map[string]any{"account": 5},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := res.Content[0].(*mcp.TextContent).Text
+	if !res.IsError || !strings.HasPrefix(text, "invalid_argument: ") {
+		t.Fatalf("result = %q (IsError %v), want invalid_argument", text, res.IsError)
+	}
+	if calls.Load() != 0 {
+		t.Error("the tool ran on arguments the schema refused")
+	}
+}
+
 func TestUnauthenticatedRequestIsRefused(t *testing.T) {
 	url, _ := newTestServer(t)
 	tr := &mcp.StreamableClientTransport{Endpoint: url, DisableStandaloneSSE: true, MaxRetries: -1}

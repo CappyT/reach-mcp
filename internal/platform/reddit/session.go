@@ -78,17 +78,8 @@ func NewSessions(db *store.DB, logger *slog.Logger, secret func(...string), opts
 // Session returns the Session of account. A dead or unknown Account fails
 // with needs_import and sends nothing to Reddit.
 func (s *Sessions) Session(ctx context.Context, account string) (*reddit.Session, error) {
-	since, err := s.db.DeadSince(ctx, platform, account)
-	if err != nil {
-		s.logger.LogAttrs(ctx, slog.LevelError, "reddit dead flag lookup failed",
-			slog.String("account", account), slog.String("error", err.Error()))
-		return nil, &CodeError{Code: CodeInternal, Msg: "account state not readable", Err: err}
-	}
-	if !since.IsZero() {
-		return nil, needsImport(account, nil)
-	}
-	if !slices.Contains(s.client.Accounts(ctx), account) {
-		return nil, &CodeError{Code: CodeNeedsImport, Msg: fmt.Sprintf("reddit account %q is not imported", account)}
+	if err := s.Ready(ctx, account); err != nil {
+		return nil, err
 	}
 	gen := s.Generation(account)
 	sess, err := s.client.Use(ctx, account)
@@ -96,6 +87,24 @@ func (s *Sessions) Session(ctx context.Context, account string) (*reddit.Session
 		return nil, s.mintError(ctx, account, s.Check(ctx, account, gen, err))
 	}
 	return sess, nil
+}
+
+// Ready fails with needs_import when account is dead or not imported. It sends
+// nothing to Reddit and takes no throttle budget.
+func (s *Sessions) Ready(ctx context.Context, account string) error {
+	since, err := s.db.DeadSince(ctx, platform, account)
+	if err != nil {
+		s.logger.LogAttrs(ctx, slog.LevelError, "reddit dead flag lookup failed",
+			slog.String("account", account), slog.String("error", err.Error()))
+		return &CodeError{Code: CodeInternal, Msg: "account state not readable", Err: err}
+	}
+	if !since.IsZero() {
+		return needsImport(account, nil)
+	}
+	if !slices.Contains(s.client.Accounts(ctx), account) {
+		return &CodeError{Code: CodeNeedsImport, Msg: fmt.Sprintf("reddit account %q is not imported", account)}
+	}
+	return nil
 }
 
 // Generation returns the import count of account. A caller takes it before a
@@ -182,6 +191,12 @@ func (s *Sessions) mintError(ctx context.Context, account string, err error) err
 	return &CodeError{Code: CodeUpstream, Msg: "reddit token mint failed", Err: err}
 }
 
+// isServerError reports a 5xx answer from GraphQL.
+func isServerError(err error) bool {
+	httpErr, ok := errors.AsType[*gql.HTTPError](err)
+	return ok && httpErr.Status >= 500
+}
+
 func needsImport(account string, err error) error {
 	return &CodeError{Code: CodeNeedsImport, Msg: fmt.Sprintf("reddit account %q needs a new cookie import", account), Err: err}
 }
@@ -189,8 +204,9 @@ func needsImport(account string, err error) error {
 // deadReason names the predicate of design.md ("Dead sessions") that err
 // matches, or returns "" when the session is not dead.
 func deadReason(err error) string {
-	// A 429 body can carry NOT_AUTHENTICATED text; a rate limit is never dead.
-	if IsRateLimited(err) {
+	// A 429 or 5xx body can carry NOT_AUTHENTICATED text; neither is a
+	// rejected session.
+	if IsRateLimited(err) || isServerError(err) {
 		return ""
 	}
 	if apiErr, ok := errors.AsType[*auth.APIError](err); ok && apiErr.Is(auth.ErrBadCredentials) {

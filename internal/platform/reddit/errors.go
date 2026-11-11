@@ -38,6 +38,9 @@ func (a *Adapter) toolError(ctx context.Context, account string, err error) erro
 	if IsRateLimited(err) {
 		return &tools.Error{Code: tools.CodeRateLimited, Msg: "reddit rate limited the account", Err: err}
 	}
+	if errors.Is(err, throttle.ErrBudgetWait) {
+		return &tools.Error{Code: tools.CodeRateLimited, Msg: "the call deadline ended while the account waited for request budget", Err: err}
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return &tools.Error{Code: tools.CodeUpstream, Msg: "reddit did not answer before the call deadline", Err: err}
 	}

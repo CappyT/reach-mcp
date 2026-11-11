@@ -39,11 +39,15 @@ type searchOut struct {
 	NextPageToken string       `json:"next_page_token,omitempty"`
 }
 
-// searchToken is the page token of reddit_search. Type binds it to the kind
-// of search that returned it.
+// searchToken is the page token of reddit_search. It binds the cursor to the
+// query that returned it.
 type searchToken struct {
-	Type  string `json:"t"`
-	After string `json:"a"`
+	Type      string `json:"t"`
+	Query     string `json:"q"`
+	Subreddit string `json:"r,omitempty"`
+	TimeRange string `json:"w,omitempty"`
+	Sort      string `json:"o,omitempty"`
+	After     string `json:"a"`
 }
 
 func (a *Adapter) searchTool() server.Tool {
@@ -115,19 +119,24 @@ func (a *Adapter) search(ctx context.Context, c *call, in searchIn) (searchOut, 
 	if err != nil {
 		return out, err
 	}
+	query := searchToken{Type: in.Type, Query: in.Query, Subreddit: in.Subreddit, TimeRange: in.TimeRange, Sort: in.Sort}
 	if in.PageToken != "" {
 		var tok searchToken
 		if err := tools.DecodePageToken(in.PageToken, &tok); err != nil {
 			return out, err
 		}
-		if tok.Type != in.Type || tok.After == "" {
-			return out, tools.Invalid("page_token is not a token this search returned")
+		after := tok.After
+		tok.After = ""
+		if tok != query || after == "" {
+			return out, tools.Invalid("page_token belongs to another search")
 		}
-		opts.After = tok.After
+		opts.After = after
 	}
 	next := func(after string, more bool) {
 		if more && after != "" {
-			out.NextPageToken = tools.EncodePageToken(searchToken{Type: in.Type, After: after})
+			tok := query
+			tok.After = after
+			out.NextPageToken = tools.EncodePageToken(tok)
 		}
 	}
 	cut := a.limits.BodyCut

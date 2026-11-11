@@ -3,7 +3,7 @@ module github.com/CappyT/reach-mcp
 go 1.26.0
 
 require (
-	github.com/CappyT/go-reddit v0.0.0-20261111131437-4552a8c05555
+	github.com/CappyT/go-reddit v0.0.0-20261111134341-c0440f21a804
 	github.com/google/jsonschema-go v0.4.3
 	github.com/modelcontextprotocol/go-sdk v1.6.0
 	go.yaml.in/yaml/v3 v3.0.4

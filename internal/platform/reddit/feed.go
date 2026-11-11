@@ -2,6 +2,7 @@ package reddit
 
 import (
 	"context"
+	"strings"
 
 	"github.com/CappyT/go-reddit/feeds"
 	"github.com/CappyT/go-reddit/gql"
@@ -209,10 +210,16 @@ func (a *Adapter) hydrate(ctx context.Context, c *call, items []model.PostSummar
 }
 
 // fromSummary builds the item of a post that hydration did not return, with
-// the fields the feed card carries. The card has no permalink.
+// the fields the feed card carries. The card has no permalink, so it is built
+// from the subreddit and the id, as Reddit writes it.
 func fromSummary(s model.PostSummary, bodyCut int) Post {
 	body, cut := tools.Cut(s.Preview, bodyCut)
+	permalink := ""
+	if s.SubredditName != "" && s.ID != "" {
+		permalink = "/r/" + s.SubredditName + "/comments/" + strings.TrimPrefix(s.ID, "t3_") + "/"
+	}
 	return Post{
+		Permalink:     permalink,
 		ID:            s.ID,
 		Title:         s.Title,
 		Author:        s.Author,

@@ -7,6 +7,7 @@ import (
 
 	"github.com/CappyT/reach-mcp/internal/access"
 	"github.com/CappyT/reach-mcp/internal/config"
+	"github.com/CappyT/reach-mcp/internal/tools"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -59,6 +60,21 @@ func NewMCPHandler(clients []config.Client, tools []Tool) (http.Handler, error) 
 	return auth.RequireBearerToken(verifier, nil)(mcpHandler), nil
 }
 
+// codeArgumentErrors gives invalid_argument to a failed result without a code.
+// Tool handlers always return coded errors, so such a result is go-sdk's
+// refusal of the arguments.
+func codeArgumentErrors(res mcp.Result) {
+	r, ok := res.(*mcp.CallToolResult)
+	if !ok || !r.IsError {
+		return
+	}
+	for _, c := range r.Content {
+		if t, ok := c.(*mcp.TextContent); ok && !tools.HasCode(t.Text) {
+			t.Text = tools.CodeInvalidArgument + ": " + t.Text
+		}
+	}
+}
+
 // refuseOutsideToolset answers a call to a known tool whose Toolset the
 // Client lacks with outside_grant, instead of the SDK's unknown-tool error.
 func refuseOutsideToolset(reg *access.Registry, g *access.Grant) mcp.Middleware {
@@ -77,7 +93,9 @@ func refuseOutsideToolset(reg *access.Registry, g *access.Grant) mcp.Middleware 
 					Content: []mcp.Content{&mcp.TextContent{Text: access.OutsideToolset(t).Error()}},
 				}, nil
 			}
-			return next(ctx, method, req)
+			res, err := next(ctx, method, req)
+			codeArgumentErrors(res)
+			return res, err
 		}
 	}
 }

@@ -228,3 +228,26 @@ func TestServeFeedReturnsPosts(t *testing.T) {
 		t.Fatalf("reddit_get_feed returned no usable posts: %s", text)
 	}
 }
+
+func TestServeStopsFastWithAnOpenSession(t *testing.T) {
+	h := startServe(t)
+	h.importJDoe42(t)
+	cs := h.connect(t) // keeps its standalone SSE stream open
+	if _, err := cs.ListTools(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	h.stop()
+	select {
+	case err := <-h.done:
+		h.done <- err
+		if took := time.Since(start); took > 5*time.Second {
+			t.Errorf("stop with an open session took %v", took)
+		}
+	case <-time.After(shutdownGrace + 5*time.Second):
+		t.Fatal("serve did not stop")
+	}
+	if strings.Contains(h.logs.String(), "grace ended") {
+		t.Error("shutdown logged requests left in flight")
+	}
+}

@@ -120,3 +120,44 @@ func TestServeStopsAfterTheGrace(t *testing.T) {
 		t.Fatal("Serve still waits for a hung request after the grace")
 	}
 }
+
+func TestServeEndsSSEStreamsAtOnce(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened := make(chan struct{})
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		close(opened)
+		<-r.Context().Done()
+	})
+	result := make(chan error, 1)
+	go func() { result <- Serve(ctx, ln, h, 10*time.Second, slog.New(slog.DiscardHandler)) }()
+
+	req, _ := http.NewRequest(http.MethodGet, "http://"+ln.Addr().String(), nil)
+	req.Header.Set("Accept", "text/event-stream")
+	go func() {
+		if res, err := http.DefaultClient.Do(req); err == nil {
+			io.Copy(io.Discard, res.Body)
+			res.Body.Close()
+		}
+	}()
+	<-opened
+	start := time.Now()
+	cancel()
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Errorf("Serve = %v", err)
+		}
+		if took := time.Since(start); took > 2*time.Second {
+			t.Errorf("shutdown with an open SSE stream took %v", took)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("an open SSE stream held the shutdown")
+	}
+}

@@ -130,6 +130,9 @@ func TestFeedNSFWItemIsDroppedAndTheTokenStays(t *testing.T) {
 			if !out.Posts[1].NSFW {
 				t.Error("the NSFW item is not flagged")
 			}
+			if out.Posts[1].Permalink == "" {
+				t.Error("an item has no permalink")
+			}
 		})
 	}
 }

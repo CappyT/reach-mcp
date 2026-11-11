@@ -1,5 +1,7 @@
 github.com/CappyT/go-reddit v0.0.0-20261111131437-4552a8c05555 h1:Fat3PVYodnNS8yJNAC+ScPyZCr5ySkhLFf7/vVj4SRQ=
 github.com/CappyT/go-reddit v0.0.0-20261111131437-4552a8c05555/go.mod h1:XJAuQPmIGTAnTgp1eAi5dAqqfXnwhWZk/ktjTHHURYY=
+github.com/CappyT/go-reddit v0.0.0-20261111134341-c0440f21a804 h1:rf0fVKGGvF2pmjr+BHB46N39unBGjqBHkt8R0+LjjPE=
+github.com/CappyT/go-reddit v0.0.0-20261111134341-c0440f21a804/go.mod h1:XJAuQPmIGTAnTgp1eAi5dAqqfXnwhWZk/ktjTHHURYY=
 github.com/andybalholm/brotli v1.0.6 h1:Yf9fFpf49Zrxb9NlQaluyE92/+X7UVHlhMNJN2sxfOI=
 github.com/andybalholm/brotli v1.0.6/go.mod h1:fO7iG3H7G2nSZ7m0zPUDn85XEX2GTukHGRSepvi9Eig=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=

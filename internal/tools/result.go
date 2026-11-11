@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -21,6 +22,21 @@ const (
 	CodeUpstream        = "upstream"
 	CodeInternal        = "internal"
 )
+
+var codes = []string{
+	CodeOutsideGrant, CodeNeedsImport, CodeRateLimited, CodeNotFound,
+	CodeUnavailable, CodeInvalidArgument, CodeUpstream, CodeInternal,
+}
+
+// HasCode reports whether text starts with one of the codes and ": ".
+func HasCode(text string) bool {
+	for _, c := range codes {
+		if strings.HasPrefix(text, c+": ") {
+			return true
+		}
+	}
+	return false
+}
 
 // Error is a failed call whose text starts with a stable code. Msg never holds
 // a response body; Unwrap gives the cause.

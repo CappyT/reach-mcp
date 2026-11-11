@@ -12,6 +12,7 @@ import (
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/throttle"
+	"github.com/CappyT/reach-mcp/internal/tools"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -56,7 +57,8 @@ func (c Common) common() Common { return c }
 // input is the constraint of every tool's argument struct, which embeds Common.
 type input interface{ common() Common }
 
-// call is one tool call as one Account.
+// call is one tool call as one Account. Its operations run one after the
+// other: do is not safe for concurrent use.
 type call struct {
 	a       *Adapter
 	account string
@@ -66,10 +68,15 @@ type call struct {
 }
 
 // do runs one go-reddit operation: one throttle token, then fn on the
-// Session's GraphQL client. The first operation of a call resolves the
-// Session inside its token, so a mint 429 holds the Account. On
-// NOT_AUTHENTICATED, do mints once from the cookie and retries fn once.
+// Session's GraphQL client. A dead or unknown Account fails first, without a
+// token. The first operation of a call resolves the Session inside its token,
+// so a mint 429 holds the Account. On NOT_AUTHENTICATED, do mints once from
+// the cookie and retries fn once. A good mint proves the cookie alive, so a
+// second NOT_AUTHENTICATED fails as upstream and never marks the Account.
 func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, gc *gql.Client) error) error {
+	if err := c.a.sessions.Ready(ctx, c.account); err != nil {
+		return err
+	}
 	err := c.a.throttle.Do(ctx, c.account, func(ctx context.Context) error {
 		if c.sess == nil {
 			c.gen = c.a.sessions.Generation(c.account)
@@ -85,12 +92,16 @@ func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, g
 		}
 		err = fn(ctx, c.sess.GQL())
 		c.a.logCall(ctx, c, op, err)
+		if !errors.Is(err, gql.ErrNotAuthenticated) || IsRateLimited(err) || isServerError(err) {
+			return err
+		}
+		if rerr := c.sess.Refresh(ctx, stale); rerr != nil {
+			return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, rerr))
+		}
+		err = fn(ctx, c.sess.GQL())
+		c.a.logCall(ctx, c, op, err)
 		if errors.Is(err, gql.ErrNotAuthenticated) && !IsRateLimited(err) {
-			if rerr := c.sess.Refresh(ctx, stale); rerr != nil {
-				return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, rerr))
-			}
-			err = fn(ctx, c.sess.GQL())
-			c.a.logCall(ctx, c, op, err)
+			return &tools.Error{Code: tools.CodeUpstream, Msg: "reddit refused " + op + " as not authenticated with a fresh token", Err: err}
 		}
 		return err
 	})

@@ -32,7 +32,7 @@ type Comment struct {
 	Author        string    `json:"author" reddit:"CommentNode.Comment.AuthorInfo.Name"`
 	CreatedAt     string    `json:"created_at" reddit:"CommentNode.Comment.CreatedAt"`
 	Score         int64     `json:"score" reddit:"CommentNode.Comment.Score"`
-	Depth         int64     `json:"depth" reddit:"CommentNode.Depth"`
+	Depth         int64     `json:"depth"`
 	Body          string    `json:"body" reddit:"CommentNode.Comment.Content.Markdown"`
 	BodyTruncated bool      `json:"body_truncated"`
 	Replies       []Comment `json:"replies" reddit:"CommentNode.Replies"`
@@ -116,10 +116,15 @@ func newPost(p model.Post, bodyCut int) Post {
 	}
 }
 
-// newComment converts a node and its replies down to maxDepth levels below
-// the top level (top-level nodes have depth 0). "Load more" stubs leave the
-// result.
+// newComment converts a top-level node and its replies, keeping maxDepth
+// levels. Depth is the nesting level in the tree comments.Nest built (0 for
+// the top level), not the depth Reddit reports, which an orphan moved to the
+// top keeps. "Load more" stubs leave the result.
 func newComment(n *model.CommentNode, bodyCut, maxDepth int) (Comment, bool) {
+	return commentAt(n, bodyCut, maxDepth, 0)
+}
+
+func commentAt(n *model.CommentNode, bodyCut, maxDepth, level int) (Comment, bool) {
 	if n == nil || n.Comment == nil {
 		return Comment{}, false
 	}
@@ -130,16 +135,16 @@ func newComment(n *model.CommentNode, bodyCut, maxDepth int) (Comment, bool) {
 		Author:        authorName(c.AuthorInfo),
 		CreatedAt:     timeString(c.CreatedAt),
 		Score:         c.Score.Int64(),
-		Depth:         n.Depth.Int64(),
+		Depth:         int64(level),
 		Body:          body,
 		BodyTruncated: cut,
 		Replies:       []Comment{},
 	}
-	if n.Depth.Int() >= maxDepth-1 {
+	if level >= maxDepth-1 {
 		return out, true
 	}
 	for _, r := range n.Replies {
-		if rc, ok := newComment(r, bodyCut, maxDepth); ok {
+		if rc, ok := commentAt(r, bodyCut, maxDepth, level+1); ok {
 			out.Replies = append(out.Replies, rc)
 		}
 	}

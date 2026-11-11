@@ -3,6 +3,9 @@ package reddit
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -15,6 +18,7 @@ import (
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit/reddittest"
 	"github.com/CappyT/reach-mcp/internal/server"
+	"github.com/CappyT/reach-mcp/internal/throttle"
 	"github.com/CappyT/reach-mcp/internal/tools"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -226,17 +230,58 @@ func TestNotAuthenticatedWithARejectedMintMarksDead(t *testing.T) {
 	}
 }
 
-func TestNotAuthenticatedTwiceMarksDead(t *testing.T) {
+func TestNotAuthenticatedAfterAGoodMintDoesNotMark(t *testing.T) {
 	h := newAdapterHarness(t, 10)
 	h.importJDoe42(t)
 
 	h.fake.QueueOperation(whoamiOp, notAuthenticated)
 	h.fake.QueueOperation(whoamiOp, notAuthenticated)
-	h.wantError(t, nil, tools.CodeNeedsImport)
-	calls := h.fake.Calls(whoamiOp)
-	h.wantError(t, nil, tools.CodeNeedsImport)
-	if got := h.fake.Calls(whoamiOp) - calls; got != 0 {
-		t.Errorf("a dead Account sent %d requests", got)
+	h.wantError(t, nil, tools.CodeUpstream)
+	if accounts, _ := h.s.ListAccounts(t.Context()); accounts[0].DeadSince != nil {
+		t.Fatal("a good mint proved the cookie alive, yet the Account was marked dead")
+	}
+	if text, isErr := h.call(t, nil); isErr {
+		t.Fatalf("the next call failed: %s", text)
+	}
+}
+
+func TestServerErrorWithNotAuthenticatedBodyDoesNotMark(t *testing.T) {
+	h := newAdapterHarness(t, 10)
+	h.importJDoe42(t)
+	mints := h.fake.Mints()
+
+	h.fake.QueueOperation(whoamiOp, reddittest.Response{
+		Status: http.StatusServiceUnavailable,
+		Body:   `{"errors":[{"message":"no","extensions":{"code":"NOT_AUTHENTICATED"}}]}`,
+	})
+	h.wantError(t, nil, tools.CodeUpstream)
+	if got := h.fake.Mints() - mints; got != 0 {
+		t.Errorf("a 503 sent %d refresh mints", got)
+	}
+	if accounts, _ := h.s.ListAccounts(t.Context()); accounts[0].DeadSince != nil {
+		t.Fatal("a 503 marked the Account dead")
+	}
+}
+
+func TestDeadAccountFailsWithoutBudget(t *testing.T) {
+	h := newAdapterHarness(t, 1)
+	h.importJDoe42(t)
+	if err := h.s.Check(t.Context(), "JDoe42", h.s.Generation("JDoe42"), gql.ErrNotAuthenticated); err == nil {
+		t.Fatal("Check did not mark")
+	}
+	for range 3 { // a burst of 1: a call that took a token would fail with rate_limited
+		text := h.wantError(t, nil, tools.CodeNeedsImport)
+		if !strings.Contains(text, "JDoe42") {
+			t.Errorf("%q does not name the Account", text)
+		}
+	}
+}
+
+func TestDeadlineDuringBudgetWaitIsRateLimited(t *testing.T) {
+	err := (&Adapter{logger: slog.New(slog.DiscardHandler)}).toolError(t.Context(), "JDoe42",
+		fmt.Errorf("%w: %w", throttle.ErrBudgetWait, context.DeadlineExceeded))
+	if e, ok := errors.AsType[*tools.Error](err); !ok || e.Code != tools.CodeRateLimited {
+		t.Fatalf("toolError = %v, want rate_limited", err)
 	}
 }
 

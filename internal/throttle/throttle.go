@@ -31,6 +31,10 @@ type Config struct {
 	WindowEnd func(now time.Time) time.Time
 }
 
+// ErrBudgetWait marks a call whose context ended while it waited for budget:
+// it sent nothing.
+var ErrBudgetWait = errors.New("throttle: context ended during the budget wait")
+
 // RateLimitedError reports that a call was refused for rate reasons.
 type RateLimitedError struct {
 	// RetryAt is the earliest time a retry can succeed.
@@ -120,7 +124,7 @@ func (t *Throttle) reserve(ctx context.Context, a *account) error {
 	if delay > 0 {
 		if err := t.clock.Sleep(ctx, delay); err != nil {
 			r.CancelAt(t.clock.Now())
-			return err
+			return fmt.Errorf("%w: %w", ErrBudgetWait, err)
 		}
 		// A 429 on another call can start a hold while this one sleeps.
 		if err := a.held(t.clock.Now()); err != nil {

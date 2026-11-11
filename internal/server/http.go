@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -38,14 +39,19 @@ func NewHTTPHandler(mcpHandler http.Handler, db Pinger, logger *slog.Logger) htt
 
 // Serve serves h on ln until ctx ends. Then it stops taking connections and
 // waits up to grace for the requests in flight. It sets no write timeout,
-// because streamable HTTP keeps SSE responses open.
+// because streamable HTTP keeps SSE responses open. Shutdown ends the SSE
+// streams of GET requests at once: they never finish on their own, and a
+// Client opens a new one after it reconnects.
 func Serve(ctx context.Context, ln net.Listener, h http.Handler, grace time.Duration, logger *slog.Logger) error {
+	streams, endStreams := context.WithCancel(context.WithoutCancel(ctx))
+	defer endStreams()
 	srv := &http.Server{
-		Handler:           h,
+		Handler:           endOnShutdown(streams, h),
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 		BaseContext:       func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
 	}
+	srv.RegisterOnShutdown(endStreams)
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ln) }()
 
@@ -66,4 +72,18 @@ func Serve(ctx context.Context, ln net.Listener, h http.Handler, grace time.Dura
 		return serveErr
 	}
 	return err
+}
+
+// endOnShutdown cancels the context of each SSE GET request when streams ends.
+func endOnShutdown(streams context.Context, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			stop := context.AfterFunc(streams, cancel)
+			defer stop()
+			r = r.WithContext(ctx)
+		}
+		h.ServeHTTP(w, r)
+	})
 }

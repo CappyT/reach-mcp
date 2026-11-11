@@ -78,6 +78,15 @@ func TestSearchPageTokenRoundTrip(t *testing.T) {
 
 	h.toolError(t, "reddit_search", map[string]any{"query": "generics", "type": "posts", "page_token": "not-a-token"}, tools.CodeInvalidArgument)
 	h.toolError(t, "reddit_search", map[string]any{"query": "generics", "type": "people", "page_token": first.NextPageToken}, tools.CodeInvalidArgument)
+	for _, other := range []map[string]any{
+		{"query": "something else", "type": "posts"},
+		{"query": "generics", "type": "posts", "sort": "new"},
+		{"query": "generics", "type": "posts", "subreddit": "golang"},
+		{"query": "generics", "type": "posts", "time_range": "week"},
+	} {
+		other["page_token"] = first.NextPageToken
+		h.toolError(t, "reddit_search", other, tools.CodeInvalidArgument)
+	}
 }
 
 func TestSearchFiltersMapToGoRedditOptions(t *testing.T) {
