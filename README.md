@@ -48,3 +48,44 @@ A Client sees a tool only when its Toolset is granted and the Client has at leas
 - `body_cut`: the number of characters after which a post or comment body is cut.
 
 The server refuses to start on an unknown key, a duplicate Client name, an unknown Toolset, a malformed Account, a default Account outside the grant, or a missing default Account.
+
+## Build
+
+`go-reddit` is a private module. `GOPRIVATE` makes Go fetch it straight from GitHub, so a local build needs read access to `CappyT/go-reddit`:
+
+```sh
+export GOPRIVATE='github.com/CappyT/*'
+go build ./cmd/reach-mcp
+go test -race ./...
+```
+
+The image fetches `go-reddit` over SSH with a read-only deploy key on `CappyT/go-reddit`, passed as the build secret `goreddit_key`:
+
+```sh
+docker build --secret id=goreddit_key,src=<key file> -t reach-mcp .
+docker run --rm reach-mcp --help
+```
+
+CI (`.github/workflows/ci.yaml`) runs `gofmt`, `go vet` and `go test -race` on every push. On a `v*` tag it pushes `ghcr.io/cappyt/reach-mcp:<tag>`. The Actions secret `GOREDDIT_DEPLOY_KEY` holds the private half of the deploy key.
+
+## Operations
+
+`serve` takes `--config`, `--db`, `--admin-socket`, `--listen` and `--log-level` (`debug`, `info`, `warn` or `error`; default `info`). At `debug` it logs one `reddit call` line per Reddit request.
+
+The admin commands talk to the running server over its admin Unix socket. In the cluster, run them in the pod:
+
+```sh
+# Import a Reddit Account from a reddit_session cookie (stdin, or --cookie-file).
+kubectl exec -i -n reach-mcp reach-mcp-0 -- /reach-mcp account import reddit --account JDoe42 < cookie
+
+# List the stored Accounts, with dead_since for an Account whose session Reddit rejected.
+kubectl exec -n reach-mcp reach-mcp-0 -- /reach-mcp account list
+```
+
+An Account with `dead_since` needs a new import. Take the cookie from a dedicated login: a private browser window, closed without logging out, so the browser and the server never share one rotating cookie.
+
+To rotate a Client token:
+
+1. Make a new token, for example `openssl rand -base64 32 | tr -d '\n' > token`.
+2. Put its digest, `reach-mcp token hash < token`, in the Client's `token_sha256` in the ConfigMap. Reloader restarts the pod, and the old token stops working.
+3. Put the new token in the Client's settings and in the secret store.
