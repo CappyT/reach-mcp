@@ -1,0 +1,157 @@
+{
+ "data": {
+  "postInfoById": {
+   "__typename": "SubredditPost",
+   "commentCount": 5,
+   "commentForest": {
+    "__typename": "CommentForest",
+    "appliedSort": "TOP",
+    "pageInfo": {
+     "commentCount": 5,
+     "hasNextPage": false
+    },
+    "trees": [
+     {
+      "childCount": 0,
+      "depth": 0,
+      "more": null,
+      "node": {
+       "__typename": "Comment",
+       "id": "t1_a",
+       "authorInfo": {
+        "__typename": "Redditor",
+        "id": "t2_alice",
+        "name": "alice",
+        "profile": {
+         "isNsfw": false
+        }
+       },
+       "content": {
+        "__typename": "Content",
+        "markdown": "top level"
+       },
+       "createdAt": "2026-09-07T23:35:34.395000+0000",
+       "score": 10,
+       "permalink": "/r/golang/comments/1wa14q6/small_projects/a/"
+      },
+      "parentId": null
+     },
+     {
+      "childCount": 0,
+      "depth": 1,
+      "more": null,
+      "node": {
+       "__typename": "Comment",
+       "id": "t1_b",
+       "authorInfo": {
+        "__typename": "Redditor",
+        "id": "t2_bob",
+        "name": "bob",
+        "profile": {
+         "isNsfw": false
+        }
+       },
+       "content": {
+        "__typename": "Content",
+        "markdown": "reply xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+       },
+       "createdAt": "2026-09-07T23:35:34.395000+0000",
+       "score": 1,
+       "permalink": "/r/golang/comments/1wa14q6/small_projects/b/"
+      },
+      "parentId": "t1_a"
+     },
+     {
+      "childCount": 0,
+      "depth": 2,
+      "more": null,
+      "node": {
+       "__typename": "Comment",
+       "id": "t1_c",
+       "authorInfo": {
+        "__typename": "Redditor",
+        "id": "t2_carol",
+        "name": "carol",
+        "profile": {
+         "isNsfw": false
+        }
+       },
+       "content": {
+        "__typename": "Content",
+        "markdown": "grandchild"
+       },
+       "createdAt": "2026-09-07T23:35:34.395000+0000",
+       "score": 1,
+       "permalink": "/r/golang/comments/1wa14q6/small_projects/c/"
+      },
+      "parentId": "t1_b"
+     },
+     {
+      "childCount": 0,
+      "depth": 3,
+      "more": null,
+      "node": {
+       "__typename": "Comment",
+       "id": "t1_d",
+       "authorInfo": {
+        "__typename": "Redditor",
+        "id": "t2_dave",
+        "name": "dave",
+        "profile": {
+         "isNsfw": false
+        }
+       },
+       "content": {
+        "__typename": "Content",
+        "markdown": "great-grandchild"
+       },
+       "createdAt": "2026-09-07T23:35:34.395000+0000",
+       "score": 1,
+       "permalink": "/r/golang/comments/1wa14q6/small_projects/d/"
+      },
+      "parentId": "t1_c"
+     },
+     {
+      "childCount": 0,
+      "depth": 0,
+      "more": null,
+      "node": {
+       "__typename": "Comment",
+       "id": "t1_e",
+       "authorInfo": {
+        "__typename": "Redditor",
+        "id": "t2_erin",
+        "name": "erin",
+        "profile": {
+         "isNsfw": false
+        }
+       },
+       "content": {
+        "__typename": "Content",
+        "markdown": "second top level"
+       },
+       "createdAt": "2026-09-07T23:35:34.395000+0000",
+       "score": 1,
+       "permalink": "/r/golang/comments/1wa14q6/small_projects/e/"
+      },
+      "parentId": null
+     },
+     {
+      "childCount": 0,
+      "depth": 1,
+      "more": {
+       "count": 4,
+       "cursor": "cur-1",
+       "isTooDeepForCount": false
+      },
+      "node": null,
+      "parentId": "t1_e"
+     }
+    ]
+   },
+   "id": "t3_1wa14q6",
+   "isNsfw": false,
+   "title": "Small Projects"
+  }
+ }
+}
