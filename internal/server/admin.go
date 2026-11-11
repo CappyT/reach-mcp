@@ -57,10 +57,19 @@ func NewAdminHandler(platforms map[string]AccountAdmin, logger *slog.Logger) htt
 }
 
 // ListenAdmin listens on the admin Unix socket at path with mode 0600. It
-// removes a stale socket file left by a previous process.
+// removes a stale socket file left by a previous process, and refuses a path
+// that holds anything else, so a wrong flag cannot delete the database.
 func ListenAdmin(path string) (net.Listener, error) {
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("admin socket: remove stale %s: %w", path, err)
+	switch fi, err := os.Lstat(path); {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return nil, fmt.Errorf("admin socket: %w", err)
+	case fi.Mode().Type() != fs.ModeSocket:
+		return nil, fmt.Errorf("admin socket: %s exists and is not a socket", path)
+	default:
+		if err := os.Remove(path); err != nil {
+			return nil, fmt.Errorf("admin socket: remove stale %s: %w", path, err)
+		}
 	}
 	ln, err := net.Listen("unix", path)
 	if err != nil {

@@ -83,11 +83,28 @@ func TestAdminList(t *testing.T) {
 	}
 }
 
-func TestListenAdminReplacesStaleSocket(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "admin.sock")
-	if err := os.WriteFile(path, nil, 0o644); err != nil {
+func TestListenAdminRefusesAFileThatIsNotASocket(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reach.db")
+	if err := os.WriteFile(path, []byte("data"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if ln, err := ListenAdmin(path); err == nil {
+		ln.Close()
+		t.Fatal("ListenAdmin replaced a regular file")
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "data" {
+		t.Fatalf("the file was changed: %q, %v", b, err)
+	}
+}
+
+func TestListenAdminReplacesStaleSocket(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "admin.sock")
+	stale, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale.(*net.UnixListener).SetUnlinkOnClose(false)
+	stale.Close() // leaves the socket file behind, as a killed process does
 	ln, err := ListenAdmin(path)
 	if err != nil {
 		t.Fatalf("ListenAdmin over a stale file: %v", err)
