@@ -1,0 +1,57 @@
+{
+ "data": {
+  "identity": {
+   "upvotedPosts": {
+    "pageInfo": {
+     "hasNextPage": true,
+     "endCursor": "up-cursor"
+    },
+    "edges": [
+     {
+      "node": {
+       "__typename": "SubredditPost",
+       "id": "t3_u1",
+       "postTitle": "Upvoted one",
+       "createdAt": "2026-09-07T19:01:38.988000+0000",
+       "url": "https://example.com/t3_u1",
+       "permalink": "/r/golang/comments/u1/",
+       "score": 10,
+       "commentCount": 3,
+       "authorInfo": {
+        "name": "erin"
+       },
+       "subreddit": {
+        "name": "golang"
+       },
+       "content": {
+        "markdown": "upvoted body"
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "SubredditPost",
+       "id": "t3_u2",
+       "postTitle": "Upvoted adult",
+       "createdAt": "2026-09-07T19:01:38.988000+0000",
+       "url": "https://example.com/t3_u2",
+       "permalink": "/r/golang/comments/u2/",
+       "score": 10,
+       "commentCount": 3,
+       "authorInfo": {
+        "name": "fay"
+       },
+       "subreddit": {
+        "name": "golang"
+       },
+       "content": {
+        "markdown": "adult"
+       },
+       "isNsfw": true
+      }
+     }
+    ]
+   }
+  }
+ }
+}

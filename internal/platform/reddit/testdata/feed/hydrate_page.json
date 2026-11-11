@@ -1,0 +1,44 @@
+{
+ "data": {
+  "postsInfoByIds": [
+   {
+    "__typename": "SubredditPost",
+    "id": "t3_a1",
+    "postTitle": "First post",
+    "createdAt": "2026-09-07T19:01:38.988000+0000",
+    "url": "https://example.com/t3_a1",
+    "permalink": "/r/golang/comments/a1/",
+    "score": 10,
+    "commentCount": 3,
+    "authorInfo": {
+     "name": "alice"
+    },
+    "subreddit": {
+     "name": "golang"
+    },
+    "content": {
+     "markdown": "0123456789ABCDEFGHIJKLMNOPQRSTUV"
+    }
+   },
+   {
+    "__typename": "SubredditPost",
+    "id": "t3_a2",
+    "postTitle": "Second post",
+    "createdAt": "2026-09-07T19:01:38.988000+0000",
+    "url": "https://example.com/t3_a2",
+    "permalink": "/r/golang/comments/a2/",
+    "score": 10,
+    "commentCount": 3,
+    "authorInfo": {
+     "name": "carol"
+    },
+    "subreddit": {
+     "name": "golang"
+    },
+    "content": {
+     "markdown": "short body"
+    }
+   }
+  ]
+ }
+}

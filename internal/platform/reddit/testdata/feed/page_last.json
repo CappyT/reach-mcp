@@ -1,0 +1,53 @@
+{
+ "data": {
+  "subredditV3": {
+   "elements": {
+    "dist": 2,
+    "pageInfo": {
+     "endCursor": ""
+    },
+    "edges": [
+     {
+      "node": {
+       "__typename": "CellGroup",
+       "groupId": "sortcell",
+       "cells": [
+        {
+         "__typename": "SortCell"
+        }
+       ]
+      }
+     },
+     {
+      "node": {
+       "__typename": "CellGroup",
+       "groupId": "t3_a3",
+       "cells": [
+        {
+         "__typename": "MetadataCell",
+         "createdAt": "2026-09-07T19:01:38.988000+0000",
+         "authorName": "u/dave",
+         "detailsString": "u/dave",
+         "detailsLink": "dave"
+        },
+        {
+         "__typename": "TitleCell",
+         "title": "Third post"
+        },
+        {
+         "__typename": "PreviewTextCell",
+         "text": "preview x"
+        },
+        {
+         "__typename": "ActionCell",
+         "score": 1,
+         "commentCount": 0
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "data": {
+  "postsInfoByIds": [
+   {
+    "__typename": "SubredditPost",
+    "id": "t3_a3",
+    "postTitle": "Third post",
+    "createdAt": "2026-09-07T19:01:38.988000+0000",
+    "url": "https://example.com/t3_a3",
+    "permalink": "/r/golang/comments/a3/",
+    "score": 10,
+    "commentCount": 3,
+    "authorInfo": {
+     "name": "dave"
+    },
+    "subreddit": {
+     "name": "golang"
+    },
+    "content": {
+     "markdown": "body three"
+    }
+   }
+  ]
+ }
+}
