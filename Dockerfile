@@ -10,9 +10,14 @@ RUN mkdir -p -m 0700 /root/.ssh \
  && git config --global url."git@github.com:CappyT/".insteadOf "https://github.com/CappyT/"
 
 COPY go.mod go.sum ./
+# GitHub Actions secrets lose the final newline, and OpenSSH refuses a key
+# without one: copy the key with a newline, and delete it in the same step.
 RUN --mount=type=secret,id=goreddit_key,required=true \
     --mount=type=cache,target=/go/pkg/mod \
-    GIT_SSH_COMMAND="ssh -i /run/secrets/goreddit_key -o IdentitiesOnly=yes" go mod download
+    install -m 0600 /dev/null /root/.ssh/goreddit_key \
+ && { cat /run/secrets/goreddit_key; echo; } > /root/.ssh/goreddit_key \
+ && GIT_SSH_COMMAND="ssh -i /root/.ssh/goreddit_key -o IdentitiesOnly=yes" go mod download \
+ && rm /root/.ssh/goreddit_key
 
 COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
