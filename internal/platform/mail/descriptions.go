@@ -15,7 +15,8 @@ const searchDescription = "Search the mailbox of the Account, newest first. " +
 const getMessagesDescription = "Read 1 to 10 messages by id. " +
 	"Each message has its headers, its text and up to 50 links from the whole message. " +
 	"The text is the text/plain part, or the HTML part as plain text. " +
-	"A long text is cut at the body limit. When text_truncated is true, read on with offset set to next_offset. " +
+	"A long text is cut at the body limit. When text_truncated is true and next_offset is set, read on with offset set to next_offset. " +
+	"text_truncated without next_offset means the server cut the message: the text or the links are incomplete. " +
 	"Attachments are not returned." + untrustedNote
 
 const listAddressesDescription = "List the Masked addresses of the Account with their state, the counts of enabled and disabled addresses, and the most that the Account may hold. " +
