@@ -5,15 +5,15 @@ An MCP server that lets AI agents read from and act on social platforms with the
 ## Language
 
 **Platform**:
-A social network or content service the server talks to, such as Reddit or LinkedIn.
+A social network, content service or mail service the server talks to, such as Reddit, LinkedIn or a JMAP mail server.
 _Avoid_: Provider, network, integration, backend
 
 **Account**:
-One identity of the owner on one Platform, such as a Reddit username.
+One identity on one Platform, such as a Reddit username or a mailbox. It is an identity of the Owner, except the dedicated Agent Account of [ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md): a mailbox made for the Agents, not the Owner's own.
 _Avoid_: Profile, user, login, session
 
 **Owner**:
-The single person whose Accounts the server acts with and who approves Write actions.
+The single person whose Accounts the server acts with and who approves Write actions, except the Write actions of a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)).
 _Avoid_: User, admin, tenant
 
 **Agent**:
@@ -37,13 +37,21 @@ A tool call that only fetches data from a Platform and changes nothing visible t
 _Avoid_: Query, fetch, GET
 
 **Write action**:
-A tool call that changes state on a Platform, such as a post, comment, vote, DM or connection request.
+A tool call that changes state on a Platform, such as a post, comment, vote, DM, connection request, or the creation or disabling of a Masked address.
 _Avoid_: Mutation, action, post
 
 **Approval**:
-The Owner's explicit yes or no on one Write action before it reaches the Platform.
+The Owner's explicit yes or no on one Write action before it reaches the Platform. A Write action on a dedicated Agent Account needs none ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)).
 _Avoid_: Confirmation, consent, sign-off
 
 **Pending write**:
 A Write action that waits for an Approval.
 _Avoid_: Draft, queued action, request
+
+**Masked address**:
+A throwaway address that the mail server makes for an Account, such as `shop.k3x9@example.test`. It only receives mail, and it counts towards the Account's quota until the Owner removes it, also after an Agent disables it.
+_Avoid_: Alias, burner address, temporary address
+
+**Plus address**:
+The Account's own address with a tag after a plus sign, such as `agents+newsletter@example.test`. It needs no creation and costs no quota.
+_Avoid_: Subaddress, tagged alias
