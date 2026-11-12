@@ -45,7 +45,7 @@ type messagesOut struct {
 func (a *Adapter) messagesTool() server.Tool {
 	spec := server.ToolSpec{
 		Name:        "mail_get_messages",
-		Description: "Read messages by id.",
+		Description: getMessagesDescription,
 		Toolset:     toolsetRead,
 		Shape: func(t *mcp.Tool) {
 			s := server.SchemaFor[messagesIn]()

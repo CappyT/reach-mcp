@@ -52,7 +52,7 @@ var emailListProperties = []string{"id", "mailboxIds", "keywords", "receivedAt",
 func (a *Adapter) searchTool() server.Tool {
 	spec := server.ToolSpec{
 		Name:        "mail_search",
-		Description: "Search the mailbox, newest first.",
+		Description: searchDescription,
 		Toolset:     toolsetRead,
 		Shape: func(t *mcp.Tool) {
 			s := server.SchemaFor[searchIn]()
