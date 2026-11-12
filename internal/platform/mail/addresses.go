@@ -2,12 +2,20 @@ package mail
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/CappyT/go-jmap/stalwart"
 	"github.com/CappyT/reach-mcp/internal/server"
+	"github.com/CappyT/reach-mcp/internal/tools"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// prefixPattern is the form of the prefix argument, which Stalwart checks too.
+const prefixPattern = `^[A-Za-z0-9][A-Za-z0-9_]{0,63}$`
+
+var prefixRE = regexp.MustCompile(prefixPattern)
 
 // MaskedAddress is one Masked address of the Account. Description is the
 // stored address description, with the name of the Client that created it.
@@ -79,3 +87,62 @@ func plusAddress(address string) string {
 	}
 	return address[:i] + "+<tag>" + address[i:]
 }
+
+type createAddressIn struct {
+	Common
+	Description string `json:"description" jsonschema:"what the address is for"`
+	ForDomain   string `json:"for_domain,omitempty" jsonschema:"the site the address is for, such as https://example.com"`
+	Prefix      string `json:"prefix,omitempty" jsonschema:"start of the local part, 1 to 64 letters, digits or underscores; default random"`
+	ExpiresAt   string `json:"expires_at,omitempty" jsonschema:"time after which the address stops receiving mail, RFC 3339; default never"`
+}
+
+func (a *Adapter) createAddressTool() server.Tool {
+	spec := server.ToolSpec{
+		Name:        "mail_create_address",
+		Description: createAddressDescription,
+		Toolset:     toolsetAddresses,
+		Write:       true,
+		Shape: func(t *mcp.Tool) {
+			s := server.SchemaFor[createAddressIn]()
+			s.Properties["prefix"].Pattern = prefixPattern
+			t.InputSchema = s
+		},
+	}
+	return addTool(a, spec, a.createAddress)
+}
+
+func (a *Adapter) createAddress(ctx context.Context, c *call, in createAddressIn) (MaskedAddress, error) {
+	var zero MaskedAddress
+	description := strings.TrimSpace(in.Description)
+	if description == "" {
+		return zero, tools.Invalid("description is required")
+	}
+	if in.Prefix != "" && !prefixRE.MatchString(in.Prefix) {
+		return zero, tools.Invalid(prefixMessage)
+	}
+	m := stalwart.MaskedEmail{
+		Description: clientPrefix(c.client) + " " + description,
+		ForDomain:   in.ForDomain,
+		EmailPrefix: in.Prefix,
+	}
+	if in.ExpiresAt != "" {
+		at, err := time.Parse(time.RFC3339, in.ExpiresAt)
+		if err != nil {
+			return zero, tools.Invalid("expires_at must be an RFC 3339 time, such as 2027-01-01T00:00:00Z")
+		}
+		m.ExpiresAt = &at
+	}
+	var created stalwart.MaskedEmail
+	err := c.run(ctx, stalwart.Capability, func(ctx context.Context, t target, d stalwart.Doer) (err error) {
+		created, err = stalwart.Create(ctx, d, t.AccountID, m)
+		return inMethod("x:MaskedEmail/set", err)
+	})
+	if err != nil {
+		return zero, err
+	}
+	return newMaskedAddress(created), nil
+}
+
+// clientPrefix is the start of the description of an address that the Client
+// created. mail_disable_address compares it to find the owner.
+func clientPrefix(client string) string { return "[" + client + "]" }

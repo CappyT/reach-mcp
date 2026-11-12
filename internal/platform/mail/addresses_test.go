@@ -1,6 +1,8 @@
 package mail
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,5 +42,125 @@ func TestListAddressesOfAnAccountWithoutAddresses(t *testing.T) {
 	out := callOK[listAddressesOut](t, f, "mail_list_addresses", nil)
 	if out.Enabled != 0 || out.Disabled != 0 || out.Addresses == nil {
 		t.Fatalf("out = %+v", out)
+	}
+}
+
+func TestCreateAddressStoresTheClientInTheDescription(t *testing.T) {
+	f := newAddressesFixture(t)
+	got := callOK[MaskedAddress](t, f, "mail_create_address", map[string]any{
+		"description": "newsletter signup", "for_domain": "https://example.com",
+		"prefix": "golang", "expires_at": "2027-01-01T00:00:00Z",
+	})
+	stored := f.srv.Masked()
+	if len(stored) != 1 {
+		t.Fatalf("stored = %+v", stored)
+	}
+	if stored[0].Description != "[watcher] newsletter signup" || stored[0].ForDomain != "https://example.com" || !stored[0].Enable {
+		t.Errorf("stored = %+v", stored[0])
+	}
+	if got.Description != "[watcher] newsletter signup" || got.ID != stored[0].ID || got.Email != stored[0].Email ||
+		!got.Enabled || got.ForDomain != "https://example.com" || got.ExpiresAt != "2027-01-01T00:00:00Z" {
+		t.Errorf("got = %+v", got)
+	}
+	if !strings.HasPrefix(got.Email, "golang.") || !strings.HasSuffix(got.Email, "@example.test") {
+		t.Errorf("email = %q", got.Email)
+	}
+	if f.srv.APIRequests() != 1 {
+		t.Errorf("%d requests", f.srv.APIRequests())
+	}
+}
+
+func TestCreateAddressNamesTheCallingClient(t *testing.T) {
+	f := newAddressesFixture(t)
+	f.connect(t, "opencode", "addresses")
+	got := callOK[MaskedAddress](t, f, "mail_create_address", map[string]any{"description": "shop"})
+	if got.Description != "[opencode] shop" {
+		t.Errorf("description = %q", got.Description)
+	}
+}
+
+func TestCreateAddressFailsOverQuota(t *testing.T) {
+	f := newAddressesFixture(t)
+	f.srv.SetMaskedQuota(1)
+	f.srv.AddMasked(jmaptest.Masked{Email: "x.1@example.test", Description: "old", Enable: false})
+	text, failed := f.callTool(t, "mail_create_address", map[string]any{"description": "new"})
+	want := "upstream: masked address quota reached; disabled addresses still count. The Owner removes old ones in the Stalwart WebUI."
+	if !failed || text != want {
+		t.Fatalf("got %v %q", failed, text)
+	}
+	if len(f.srv.Masked()) != 1 {
+		t.Fatal("an address was created")
+	}
+}
+
+func TestCreateAddressRefusesABadPrefix(t *testing.T) {
+	f := newAddressesFixture(t)
+	for _, prefix := range []string{"_x", "has space", "dot.ted", "ünï", strings.Repeat("a", 65)} {
+		text, failed := f.callTool(t, "mail_create_address", map[string]any{"description": "x", "prefix": prefix})
+		if !failed {
+			t.Errorf("prefix %q: no error, text %q", prefix, text)
+		}
+		_, err := f.a.createAddress(t.Context(), f.call("mail_create_address"), createAddressIn{Description: "x", Prefix: prefix})
+		want := "invalid_argument: prefix must be 1 to 64 letters, digits or underscores, not starting with an underscore"
+		if err == nil || err.Error() != want {
+			t.Errorf("prefix %q: handler error %v", prefix, err)
+		}
+	}
+	if f.srv.APIRequests() != 0 {
+		t.Errorf("a bad prefix sent %d requests", f.srv.APIRequests())
+	}
+	callOK[MaskedAddress](t, f, "mail_create_address", map[string]any{"description": "x", "prefix": "A_1"})
+	callOK[MaskedAddress](t, f, "mail_create_address", map[string]any{"description": "x", "prefix": strings.Repeat("a", 64)})
+}
+
+func TestCreateAddressRefusesBadArguments(t *testing.T) {
+	f := newAddressesFixture(t)
+	for name, args := range map[string]map[string]any{
+		"no description":    {},
+		"blank description": {"description": "  "},
+		"bad expiry":        {"description": "x", "expires_at": "next week"},
+	} {
+		text, failed := f.callTool(t, "mail_create_address", args)
+		if !failed {
+			t.Errorf("%s: no error, text %q", name, text)
+		}
+	}
+	_, err := f.a.createAddress(t.Context(), f.call("mail_create_address"), createAddressIn{Description: "x", ExpiresAt: "next week"})
+	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument: expires_at must be an RFC 3339 time") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestCreateAddressToolSchemaAndGuidance(t *testing.T) {
+	f := newAddressesFixture(t)
+	res, err := f.cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, tool := range res.Tools {
+		if tool.Name != "mail_create_address" {
+			continue
+		}
+		found = true
+		schema, err := json.Marshal(tool.InputSchema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(schema), `"pattern":"^[A-Za-z0-9][A-Za-z0-9_]{0,63}$"`) || !strings.Contains(string(schema), `"required":["description"]`) {
+			t.Errorf("schema = %s", schema)
+		}
+		a := tool.Annotations
+		if a.ReadOnlyHint || a.DestructiveHint == nil || *a.DestructiveHint || a.IdempotentHint || a.OpenWorldHint == nil || !*a.OpenWorldHint {
+			t.Errorf("annotations = %+v", a)
+		}
+		for _, want := range []string{"mail_list_addresses", "reuse an address that you made for the same site", "Masked address for a site that you do not trust", "Plus address with the site name as tag"} {
+			if !strings.Contains(tool.Description, want) {
+				t.Errorf("the description lacks %q:\n%s", want, tool.Description)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("tools/list lacks mail_create_address")
 	}
 }

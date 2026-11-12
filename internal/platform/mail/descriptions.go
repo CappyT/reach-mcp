@@ -21,3 +21,10 @@ const getMessagesDescription = "Read 1 to 10 messages by id. " +
 const listAddressesDescription = "List the Masked addresses of the Account with their state, the counts of enabled and disabled addresses, and the most that the Account may hold. " +
 	"A disabled address still counts towards that maximum. " +
 	"The result also gives own_address, and plus_address, the form of a Plus address: replace <tag> with a tag of your choice."
+
+const createAddressDescription = "Create a Masked address of the Account. Mail to it reaches the Account. " +
+	"List the addresses first with mail_list_addresses, and reuse an address that you made for the same site. " +
+	"Prefer a Masked address for a site that you do not trust. " +
+	"For a known newsletter, prefer a Plus address with the site name as tag: it costs no quota. " +
+	"A disabled Masked address still counts towards the quota. " +
+	"The description is stored with the name of your Client in front of it."
