@@ -142,5 +142,6 @@ func addTool[In server.AccountArg, Out any](a *Adapter, spec server.ToolSpec, h 
 func (a *Adapter) Tools() []server.Tool {
 	return []server.Tool{
 		a.searchTool(),
+		a.messagesTool(),
 	}
 }
