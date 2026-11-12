@@ -91,6 +91,7 @@ func TestParseValidMail(t *testing.T) {
 func TestParseValidMailBounds(t *testing.T) {
 	for name, tc := range map[string]struct{ url, quota string }{
 		"http for tests": {"http://127.0.0.1:8080/jmap/session", "1"},
+		"http localhost": {"http://localhost:8080/jmap/session", "1"},
 		"top quota":      {"https://post.example/jmap/session", "10000"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -158,6 +159,7 @@ func TestParseRejects(t *testing.T) {
 		"missing session_url":             {"mail:\n  accounts:\n" + mailAccount, "session_url"},
 		"relative session_url":            {"mail:\n  session_url: /jmap/session\n  accounts:\n" + mailAccount, "session_url"},
 		"ftp session_url":                 {"mail:\n  session_url: ftp://post.example/jmap/session\n  accounts:\n" + mailAccount, "session_url"},
+		"http to a remote host":           {"mail:\n  session_url: http://post.example/jmap/session\n  accounts:\n" + mailAccount, "loopback"},
 		"hostless session_url":            {"mail:\n  session_url: https:///jmap/session\n  accounts:\n" + mailAccount, "session_url"},
 		"no mail accounts":                {"mail:\n  session_url: https://post.example/jmap/session\n  accounts: []\n", "at least one account"},
 		"bad mail account name":           {mailConfig(strings.Replace(mailAccount, "name: agents", "name: Agents", 1), ""), `name "Agents" does not match`},
