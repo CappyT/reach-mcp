@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	netmail "net/mail"
 	"strings"
 	"time"
 
@@ -104,6 +105,11 @@ func (a *Adapter) search(ctx context.Context, c *call, in searchIn) (searchOut, 
 		return out, err
 	}
 	in.To = strings.TrimSpace(in.To)
+	if in.To != "" {
+		if parsed, err := netmail.ParseAddress(in.To); err != nil || parsed.Name != "" || parsed.Address != in.To {
+			return out, tools.Invalid("to must be one email address, such as agents+shop@example.test")
+		}
+	}
 	fp := in.fingerprint(c.acct.name)
 	var anchor string
 	if in.PageToken != "" {

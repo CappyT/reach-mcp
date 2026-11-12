@@ -288,3 +288,17 @@ func TestSearchPageTokenIgnoresSpacesAroundTheRecipient(t *testing.T) {
 		t.Fatalf("second = %+v", second)
 	}
 }
+
+func TestSearchRefusesARecipientThatIsNotAnAddress(t *testing.T) {
+	f := newSearchFixture(t)
+	f.mailAt(1, jmaptest.Message{To: addr("agents+shop@example.test")})
+	for _, to := range []string{"shop", "Shop <agents+shop@example.test>", "a@b.c, d@e.f", "<agents+shop@example.test>"} {
+		text, failed := f.callTool(t, "mail_search", map[string]any{"to": to})
+		if !failed || !strings.HasPrefix(text, "invalid_argument: to must be one email address") {
+			t.Errorf("to %q: got %v %q", to, failed, text)
+		}
+	}
+	if f.srv.APIRequests() != 0 {
+		t.Errorf("a bad recipient sent %d requests", f.srv.APIRequests())
+	}
+}
