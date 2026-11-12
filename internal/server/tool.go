@@ -19,7 +19,7 @@ import (
 // apply to a Write tool only. Shape, when not nil, edits the tool before it is
 // added: enums, bounds, or a hand-written output schema for a type that
 // jsonschema cannot infer. Logger receives the warning for an error that no
-// branch knows.
+// branch knows; a nil Logger selects slog.Default().
 type ToolSpec struct {
 	Name, Description, Platform, Toolset string
 	Write, Destructive, Idempotent       bool
@@ -74,7 +74,7 @@ func AddTool[In AccountArg, Out any](spec ToolSpec, deadline time.Duration,
 // ToolError gives the error of a tool call its code, as design.md ("Errors
 // and results") defines. The text never holds a response body. The order is:
 // errors that already carry a code, then mapErr, which returns nil for an
-// error it does not know, then the budget wait and the call deadline, then an
+// error it does not know (a nil mapErr knows none), then the budget wait and the call deadline, then an
 // upstream error with a warning log line.
 func ToolError(ctx context.Context, logger *slog.Logger, platform, account string, err error,
 	mapErr func(ctx context.Context, account string, err error) error) error {
@@ -90,14 +90,19 @@ func ToolError(ctx context.Context, logger *slog.Logger, platform, account strin
 	if errors.Is(err, access.ErrOutsideGrant) {
 		return err
 	}
-	if mapped := mapErr(ctx, account, err); mapped != nil {
-		return mapped
+	if mapErr != nil {
+		if mapped := mapErr(ctx, account, err); mapped != nil {
+			return mapped
+		}
 	}
 	if errors.Is(err, throttle.ErrBudgetWait) {
 		return &tools.Error{Code: tools.CodeRateLimited, Msg: "the call deadline ended while the account waited for request budget", Err: err}
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return &tools.Error{Code: tools.CodeUpstream, Msg: platform + " did not answer before the call deadline", Err: err}
+	}
+	if logger == nil {
+		logger = slog.Default()
 	}
 	logger.LogAttrs(ctx, slog.LevelWarn, platform+" call failed",
 		slog.String("account", account), slog.String("error", err.Error()))

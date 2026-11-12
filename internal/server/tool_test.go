@@ -228,6 +228,52 @@ func TestToolErrorOrder(t *testing.T) {
 	}
 }
 
+func TestAddToolWithoutLoggerAndMapperDoesNotCrash(t *testing.T) {
+	logs := new(bytes.Buffer)
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	tool := AddTool(ToolSpec{Name: "bare_read", Platform: "fake", Toolset: "read"}, time.Minute, nil,
+		func(_ context.Context, _ Call, in fakeIn) (fakeOut, error) {
+			if in.Mode == "deadline" {
+				return fakeOut{}, context.DeadlineExceeded
+			}
+			return fakeOut{}, errors.New("boom")
+		})
+	s := mcp.NewServer(&mcp.Implementation{Name: "reach-mcp"}, nil)
+	tool.Add(s, access.NewGrant(config.Client{
+		Name: "watcher", Toolsets: []string{"read"}, Accounts: []config.AccountRef{{Platform: "fake", Name: "main"}},
+	}))
+	ct, st := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(t.Context(), st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+
+	for mode, want := range map[string]string{
+		"deadline": "upstream: fake did not answer before the call deadline",
+		"unknown":  "upstream: fake call failed",
+	} {
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "bare_read", Arguments: map[string]any{"mode": mode}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text := res.Content[0].(*mcp.TextContent).Text; !res.IsError || text != want {
+			t.Errorf("%s: text = %q (IsError %v), want %q", mode, text, res.IsError, want)
+		}
+	}
+	if !strings.Contains(logs.String(), `"msg":"fake call failed"`) {
+		t.Errorf("the default logger did not get the warning:\n%s", logs.String())
+	}
+}
+
 func TestToolErrorOfNilIsNil(t *testing.T) {
 	if err := ToolError(t.Context(), nil, "fake", "main", nil, nil); err != nil {
 		t.Fatalf("ToolError(nil) = %v", err)
