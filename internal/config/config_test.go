@@ -162,8 +162,16 @@ func TestParseRejects(t *testing.T) {
 		"no mail accounts":                {"mail:\n  session_url: https://post.example/jmap/session\n  accounts: []\n", "at least one account"},
 		"bad mail account name":           {mailConfig(strings.Replace(mailAccount, "name: agents", "name: Agents", 1), ""), `name "Agents" does not match`},
 		"empty mail account name":         {mailConfig(strings.Replace(mailAccount, "name: agents", `name: ""`, 1), ""), "does not match"},
-		"bad mail address":                {mailConfig(strings.Replace(mailAccount, "agents@example.test", "agents", 1), ""), `address "agents" is not an email address`},
-		"empty mail address":              {mailConfig(strings.Replace(mailAccount, "agents@example.test", `""`, 1), ""), "is not an email address"},
+		"bad mail address":                {mailConfig(strings.Replace(mailAccount, "agents@example.test", "agents", 1), ""), `address "agents" is not a bare email address`},
+		"empty mail address":              {mailConfig(strings.Replace(mailAccount, "agents@example.test", `""`, 1), ""), "is not a bare email address"},
+		"address with a name":             {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'Agents <agents@example.test>'`, 1), ""), "is not a bare email address"},
+		"address in angle brackets":       {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'<agents@example.test>'`, 1), ""), "is not a bare email address"},
+		"address with spaces":             {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'  agents@example.test '`, 1), ""), "is not a bare email address"},
+		"address with a comment":          {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'agents@example.test (bot)'`, 1), ""), "is not a bare email address"},
+		"address with a quoted local":     {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'"a b"@example.test'`, 1), ""), "is not a bare email address"},
+		"session_url with user and key":   {"mail:\n  session_url: https://user:secret@post.example/jmap/session\n  accounts:\n" + mailAccount, "without user info"},
+		"session_url with user":           {"mail:\n  session_url: https://user@post.example/jmap/session\n  accounts:\n" + mailAccount, "without user info"},
+		"session_url with a port only":    {"mail:\n  session_url: https://:8080/jmap/session\n  accounts:\n" + mailAccount, "with a host"},
 		"lowercase api_key_env":           {mailConfig(strings.Replace(mailAccount, "MAIL_API_KEY", "mail_api_key", 1), ""), "api_key_env"},
 		"leading number api_key_env":      {mailConfig(strings.Replace(mailAccount, "MAIL_API_KEY", "1KEY", 1), ""), "api_key_env"},
 		"empty api_key_env":               {mailConfig(strings.Replace(mailAccount, "MAIL_API_KEY", `""`, 1), ""), "api_key_env"},
@@ -180,6 +188,9 @@ func TestParseRejects(t *testing.T) {
 			_, err := Parse(strings.NewReader(tc.yaml))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+			if strings.Contains(err.Error(), "secret") {
+				t.Fatalf("err = %v, holds the user info of the URL", err)
 			}
 		})
 	}

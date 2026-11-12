@@ -183,8 +183,9 @@ func (c *Config) checkMailGrants(cl Client) error {
 
 func (m Mail) validate() error {
 	u, err := url.Parse(m.SessionURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return fmt.Errorf("session_url %q is not an absolute http or https URL", m.SessionURL)
+	// The message omits the value: a URL with user info holds a secret.
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+		return errors.New("session_url is not an absolute http or https URL with a host and without user info")
 	}
 	if len(m.Accounts) == 0 {
 		return errors.New("accounts: at least one account is required")
@@ -201,8 +202,8 @@ func (m Mail) validate() error {
 		}
 		names[a.Name] = true
 		parsed, err := mail.ParseAddress(a.Address)
-		if err != nil {
-			return fmt.Errorf("account %q: address %q is not an email address", a.Name, a.Address)
+		if err != nil || parsed.Name != "" || parsed.Address != a.Address {
+			return fmt.Errorf("account %q: address %q is not a bare email address", a.Name, a.Address)
 		}
 		// The adapter compares the address with the session username ignoring case.
 		lower := strings.ToLower(parsed.Address)

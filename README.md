@@ -39,10 +39,10 @@ limits:
 
 `mail` configures the mail Platform. The section is optional. Without it the server has no mail tools, and a `mail/<name>` grant fails the config load:
 
-- `session_url`: the absolute `http` or `https` URL of the JMAP session resource.
+- `session_url`: the absolute `http` or `https` URL of the JMAP session resource, with a host and without user info.
 - `accounts`: at least one mail Account, each with:
   - `name`: `[a-z0-9-]+`, unique. It is a free label for the grant.
-  - `address`: the email address of the mailbox that the API key belongs to, unique. On every call the server compares it with the `username` of the JMAP session, ignoring case. A key of another mailbox fails the call with `internal:`.
+  - `address`: the bare email address of the mailbox that the API key belongs to (`name@domain`, without a display name or spaces), unique. On every call the server compares it with the `username` of the JMAP session, ignoring case. A key of another mailbox fails the call with `internal:`.
   - `api_key_env`: the name of the environment variable that holds the API key, `[A-Z_][A-Z0-9_]*`, unique. The config never holds the key.
   - `masked_quota`: 1 to 10000. Set it to the `maxMaskedAddresses` quota of the mailbox. `mail_list_addresses` shows it as the maximum, because the key cannot read the quota.
 
