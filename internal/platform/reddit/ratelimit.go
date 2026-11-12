@@ -19,6 +19,6 @@ func IsRateLimited(err error) bool {
 
 // WindowEnd returns when the Reddit rate-limit window that holds now ends. It
 // is the throttle's WindowEnd hook for Reddit.
-func WindowEnd(now time.Time) time.Time {
+func WindowEnd(now time.Time, _ error) time.Time {
 	return now.Truncate(rateWindow).Add(rateWindow)
 }
