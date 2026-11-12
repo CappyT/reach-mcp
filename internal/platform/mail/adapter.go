@@ -143,5 +143,6 @@ func (a *Adapter) Tools() []server.Tool {
 	return []server.Tool{
 		a.searchTool(),
 		a.messagesTool(),
+		a.listAddressesTool(),
 	}
 }

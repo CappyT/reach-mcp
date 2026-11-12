@@ -17,3 +17,7 @@ const getMessagesDescription = "Read 1 to 10 messages by id. " +
 	"The text is the text/plain part, or the HTML part as plain text. " +
 	"A long text is cut at the body limit. When text_truncated is true, read on with offset set to next_offset. " +
 	"Attachments are not returned." + untrustedNote
+
+const listAddressesDescription = "List the Masked addresses of the Account with their state, the counts of enabled and disabled addresses, and the most that the Account may hold. " +
+	"A disabled address still counts towards that maximum. " +
+	"The result also gives own_address, and plus_address, the form of a Plus address: replace <tag> with a tag of your choice."
