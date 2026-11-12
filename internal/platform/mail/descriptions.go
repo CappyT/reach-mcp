@@ -28,3 +28,7 @@ const createAddressDescription = "Create a Masked address of the Account. Mail t
 	"For a known newsletter, prefer a Plus address with the site name as tag: it costs no quota. " +
 	"A disabled Masked address still counts towards the quota. " +
 	"The description is stored with the name of your Client in front of it."
+
+const disableAddressDescription = "Stop a Masked address from receiving mail. " +
+	"You can disable only an address that your Client created. " +
+	"The address stays in the list as disabled and still counts towards the quota."

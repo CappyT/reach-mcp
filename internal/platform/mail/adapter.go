@@ -145,5 +145,6 @@ func (a *Adapter) Tools() []server.Tool {
 		a.messagesTool(),
 		a.listAddressesTool(),
 		a.createAddressTool(),
+		a.disableAddressTool(),
 	}
 }

@@ -2,6 +2,8 @@ package mail
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -146,3 +148,60 @@ func (a *Adapter) createAddress(ctx context.Context, c *call, in createAddressIn
 // clientPrefix is the start of the description of an address that the Client
 // created. mail_disable_address compares it to find the owner.
 func clientPrefix(client string) string { return "[" + client + "]" }
+
+type disableAddressIn struct {
+	Common
+	ID string `json:"id" jsonschema:"id of a Masked address that your Client created, from mail_list_addresses"`
+}
+
+func (a *Adapter) disableAddressTool() server.Tool {
+	spec := server.ToolSpec{
+		Name:        "mail_disable_address",
+		Description: disableAddressDescription,
+		Toolset:     toolsetAddresses,
+		Write:       true,
+		Destructive: true,
+		Idempotent:  true,
+	}
+	return addTool(a, spec, a.disableAddress)
+}
+
+// disableAddress gets the addresses first, because it disables only an address
+// that the calling Client created.
+func (a *Adapter) disableAddress(ctx context.Context, c *call, in disableAddressIn) (MaskedAddress, error) {
+	var zero MaskedAddress
+	if in.ID == "" {
+		return zero, tools.Invalid("id is required")
+	}
+	var found stalwart.MaskedEmail
+	err := c.run(ctx, stalwart.Capability, func(ctx context.Context, t target, d stalwart.Doer) error {
+		list, err := stalwart.GetAll(ctx, d, t.AccountID)
+		if err != nil {
+			return inMethod("x:MaskedEmail/get", err)
+		}
+		for _, m := range list {
+			if m.ID == in.ID {
+				found = m
+				return nil
+			}
+		}
+		return &tools.Error{Code: tools.CodeNotFound, Msg: "address " + in.ID}
+	})
+	if err != nil {
+		return zero, err
+	}
+	if !strings.HasPrefix(found.Description, clientPrefix(c.client)) {
+		return zero, &tools.Error{Code: tools.CodeOutsideGrant, Msg: fmt.Sprintf("address %s belongs to another Client", in.ID)}
+	}
+	err = c.run(ctx, stalwart.Capability, func(ctx context.Context, t target, d stalwart.Doer) error {
+		return inMethod("x:MaskedEmail/set", stalwart.SetEnable(ctx, d, t.AccountID, in.ID, false))
+	})
+	if se, ok := errors.AsType[*stalwart.SetError](err); ok && se.Type == "notFound" {
+		return zero, &tools.Error{Code: tools.CodeNotFound, Msg: "address " + in.ID, Err: err}
+	}
+	if err != nil {
+		return zero, err
+	}
+	found.Enable = false
+	return newMaskedAddress(found), nil
+}

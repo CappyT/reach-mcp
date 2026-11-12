@@ -7,10 +7,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/CappyT/go-jmap/jmaptest"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const mailAPIKey = "stalwart-api-key-for-the-serve-test"
@@ -32,13 +34,13 @@ func mailGetenv(name string) string {
 	return ""
 }
 
-func startServeWithMail(t *testing.T, srv *jmaptest.Server) *serveHarness {
+func startServeWithMail(t *testing.T, srv *jmaptest.Server, toolsets string) *serveHarness {
 	t.Helper()
 	srv.SetToken(mailAPIKey)
 	return startServeWith(t, serveSetup{
 		mail:     mailSection(srv),
 		accounts: "[reddit/JDoe42, mail/agents]",
-		toolsets: "[read, addresses]",
+		toolsets: toolsets,
 		getenv:   mailGetenv,
 		logLevel: slog.LevelDebug,
 	})
@@ -91,7 +93,7 @@ func TestServeWithoutMailBuildsNoMailAdapter(t *testing.T) {
 
 func TestServeWithMailListsTheAccountAndKeepsTheKeyOutOfTheLogs(t *testing.T) {
 	srv := jmaptest.New(t)
-	h := startServeWithMail(t, srv)
+	h := startServeWithMail(t, srv, "[read, addresses]")
 	var out strings.Builder
 	if err := runAccountList(t.Context(), accountListOptions{AdminSocket: h.socket}, &out); err != nil {
 		t.Fatal(err)
@@ -105,5 +107,82 @@ func TestServeWithMailListsTheAccountAndKeepsTheKeyOutOfTheLogs(t *testing.T) {
 	}
 	if strings.Contains(h.logs.String(), mailAPIKey) {
 		t.Errorf("the logs hold the API key:\n%s", h.logs.String())
+	}
+}
+
+func toolNames(t *testing.T, cs *mcp.ClientSession) []string {
+	t.Helper()
+	res, err := cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range res.Tools {
+		if strings.HasPrefix(tool.Name, "mail_") {
+			names = append(names, tool.Name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func TestServeMailToolsReachStalwartWithoutLoggingTheKey(t *testing.T) {
+	srv := jmaptest.New(t)
+	srv.AddMessage(jmaptest.Message{Subject: "Welcome", Text: "private message text"})
+	h := startServeWithMail(t, srv, "[read, addresses]")
+	cs := h.connect(t)
+	want := []string{"mail_create_address", "mail_disable_address", "mail_get_messages", "mail_list_addresses", "mail_search"}
+	if got := toolNames(t, cs); !slices.Equal(got, want) {
+		t.Fatalf("mail tools = %v, want %v", got, want)
+	}
+	call := func(name string, args map[string]any) string {
+		t.Helper()
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := res.Content[0].(*mcp.TextContent).Text
+		if res.IsError {
+			t.Fatalf("%s failed: %s", name, text)
+		}
+		return text
+	}
+	if text := call("mail_search", map[string]any{}); !strings.Contains(text, `"subject":"Welcome"`) {
+		t.Errorf("mail_search = %s", text)
+	}
+	call("mail_get_messages", map[string]any{"ids": []string{"m1"}})
+	call("mail_create_address", map[string]any{"description": "serve test"})
+	if m := srv.Masked(); len(m) != 1 || m[0].Description != "[claude-code] serve test" {
+		t.Errorf("masked = %+v", m)
+	}
+	call("mail_list_addresses", map[string]any{})
+	logs := h.logs.String()
+	if !strings.Contains(logs, `"msg":"mail call"`) {
+		t.Errorf("no mail call line in the logs:\n%s", logs)
+	}
+	for _, secret := range []string{mailAPIKey, "private message text", "Welcome"} {
+		if strings.Contains(logs, secret) {
+			t.Errorf("the logs hold %q", secret)
+		}
+	}
+}
+
+func TestServeMailReadGrantOmitsTheAddressTools(t *testing.T) {
+	srv := jmaptest.New(t)
+	h := startServeWithMail(t, srv, "[read]")
+	cs := h.connect(t)
+	if got, want := toolNames(t, cs), []string{"mail_get_messages", "mail_search"}; !slices.Equal(got, want) {
+		t.Fatalf("mail tools = %v, want %v", got, want)
+	}
+	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "mail_create_address", Arguments: map[string]any{"description": "x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := res.Content[0].(*mcp.TextContent).Text
+	if !res.IsError || text != "outside_grant: tool mail_create_address needs Toolset addresses" {
+		t.Errorf("got %v %q", res.IsError, text)
+	}
+	if len(srv.Masked()) != 0 {
+		t.Error("an address was created")
 	}
 }

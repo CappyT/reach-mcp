@@ -2,6 +2,7 @@ package mail
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -162,5 +163,121 @@ func TestCreateAddressToolSchemaAndGuidance(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("tools/list lacks mail_create_address")
+	}
+}
+
+func TestDisableAddressOfTheCallingClient(t *testing.T) {
+	f := newAddressesFixture(t)
+	created := callOK[MaskedAddress](t, f, "mail_create_address", map[string]any{"description": "shop"})
+	before := f.srv.APIRequests()
+	got := callOK[MaskedAddress](t, f, "mail_disable_address", map[string]any{"id": created.ID})
+	if got.ID != created.ID || got.Enabled || got.Email != created.Email {
+		t.Errorf("got = %+v", got)
+	}
+	if stored := f.srv.Masked(); len(stored) != 1 || stored[0].Enable {
+		t.Errorf("stored = %+v", stored)
+	}
+	if n := f.srv.APIRequests() - before; n != 2 {
+		t.Errorf("%d requests, want 2", n)
+	}
+	list := callOK[listAddressesOut](t, f, "mail_list_addresses", nil)
+	if list.Enabled != 0 || list.Disabled != 1 || list.Addresses[0].Enabled {
+		t.Errorf("list = %+v", list)
+	}
+}
+
+func TestDisableAddressOfAnotherClientChangesNothing(t *testing.T) {
+	f := newAddressesFixture(t)
+	id := f.srv.AddMasked(jmaptest.Masked{Email: "a.1@example.test", Description: "[watcher] shop", Enable: true})
+	f.connect(t, "opencode", "addresses")
+	before := f.srv.APIRequests()
+	text, failed := f.callTool(t, "mail_disable_address", map[string]any{"id": id})
+	if !failed || text != "outside_grant: address "+id+" belongs to another Client" {
+		t.Fatalf("got %v %q", failed, text)
+	}
+	if !f.srv.Masked()[0].Enable {
+		t.Error("the address was disabled")
+	}
+	if n := f.srv.APIRequests() - before; n != 1 {
+		t.Errorf("%d requests, want 1", n)
+	}
+}
+
+func TestDisableAddressDoesNotConfuseClientNames(t *testing.T) {
+	f := newAddressesFixture(t)
+	id := f.srv.AddMasked(jmaptest.Masked{Email: "a.1@example.test", Description: "[watcher-two] shop", Enable: true})
+	text, failed := f.callTool(t, "mail_disable_address", map[string]any{"id": id})
+	if !failed || !strings.HasPrefix(text, "outside_grant: ") {
+		t.Fatalf("got %v %q", failed, text)
+	}
+}
+
+func TestDisableAddressThatIsAlreadyDisabled(t *testing.T) {
+	f := newAddressesFixture(t)
+	id := f.srv.AddMasked(jmaptest.Masked{Email: "a.1@example.test", Description: "[watcher] shop", Enable: false})
+	got := callOK[MaskedAddress](t, f, "mail_disable_address", map[string]any{"id": id})
+	if got.Enabled || f.srv.Masked()[0].Enable {
+		t.Errorf("got = %+v", got)
+	}
+}
+
+func TestDisableAddressWithAnUnknownID(t *testing.T) {
+	f := newAddressesFixture(t)
+	f.srv.AddMasked(jmaptest.Masked{Email: "a.1@example.test", Description: "[watcher] shop", Enable: true})
+	text, failed := f.callTool(t, "mail_disable_address", map[string]any{"id": "nope"})
+	if !failed || text != "not_found: address nope" {
+		t.Fatalf("got %v %q", failed, text)
+	}
+	if text, failed := f.callTool(t, "mail_disable_address", map[string]any{}); !failed {
+		t.Fatalf("no error without an id: %q", text)
+	}
+}
+
+func TestDisableAddressAnnotations(t *testing.T) {
+	f := newAddressesFixture(t)
+	res, err := f.cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range res.Tools {
+		a := tool.Annotations
+		switch tool.Name {
+		case "mail_disable_address":
+			if a.ReadOnlyHint || a.DestructiveHint == nil || !*a.DestructiveHint || !a.IdempotentHint || a.OpenWorldHint == nil || !*a.OpenWorldHint {
+				t.Errorf("mail_disable_address annotations = %+v", a)
+			}
+		case "mail_list_addresses", "mail_search", "mail_get_messages":
+			if !a.ReadOnlyHint || a.OpenWorldHint == nil || !*a.OpenWorldHint {
+				t.Errorf("%s annotations = %+v", tool.Name, a)
+			}
+		}
+	}
+}
+
+func TestAddressToolsNeedTheAddressesToolset(t *testing.T) {
+	names := func(f *mcpFixture) []string {
+		res, err := f.cs.ListTools(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, tool := range res.Tools {
+			out = append(out, tool.Name)
+		}
+		slices.Sort(out)
+		return out
+	}
+	readOnly := newMCPFixture(t, nil, "read")
+	if got, want := names(readOnly), []string{"mail_get_messages", "mail_search"}; !slices.Equal(got, want) {
+		t.Errorf("read only: tools = %v, want %v", got, want)
+	}
+	both := newAddressesFixture(t)
+	want := []string{"mail_create_address", "mail_disable_address", "mail_get_messages", "mail_list_addresses", "mail_search"}
+	if got := names(both); !slices.Equal(got, want) {
+		t.Errorf("read and addresses: tools = %v, want %v", got, want)
+	}
+	only := newMCPFixture(t, nil, "addresses")
+	if got, want := names(only), []string{"mail_create_address", "mail_disable_address", "mail_list_addresses"}; !slices.Equal(got, want) {
+		t.Errorf("addresses only: tools = %v, want %v", got, want)
 	}
 }
