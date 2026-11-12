@@ -72,7 +72,10 @@ func (c *call) send(ctx context.Context, capability string, fn func(ctx context.
 		return &tools.Error{Code: tools.CodeInternal, Msg: fmt.Sprintf("mail account %q: the session offers no %s", acct.name, capability)}
 	}
 	if err := acct.slots.acquire(ctx, sess.Core.MaxConcurrentRequests); err != nil {
-		return &tools.Error{Code: tools.CodeRateLimited, Msg: "the call deadline ended while waiting for a free Stalwart connection", Err: err}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return &tools.Error{Code: tools.CodeRateLimited, Msg: "the call deadline ended while waiting for a free Stalwart connection", Err: err}
+		}
+		return err
 	}
 	defer acct.slots.release()
 	if err := acct.rejectedError(); err != nil {

@@ -227,3 +227,34 @@ func TestRejectedKeySendsOneRequestWhenCallsAreQueued(t *testing.T) {
 		})
 	}
 }
+
+func TestRunWaitForASlotEndsWithTheContextErrorOnCancel(t *testing.T) {
+	f := newFixture(t, nil, nil)
+	f.srv.UpdateSession(func(c *jmaptest.SessionConfig) { c.MaxConcurrentRequests = 1 })
+	held, release := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- f.call("mail_search").run(t.Context(), mail.Capability, func(context.Context, target, stalwart.Doer) error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := f.call("mail_search").run(ctx, mail.Capability, func(context.Context, target, stalwart.Doer) error {
+		t.Fatal("fn ran without a slot")
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, ok := errors.AsType[*tools.Error](err); ok {
+		t.Fatalf("a cancel got a coded error: %v", err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
