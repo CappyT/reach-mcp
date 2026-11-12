@@ -129,6 +129,16 @@ func TestGetMessagesMarksABodyValueThatStalwartCut(t *testing.T) {
 	}
 }
 
+func TestGetMessagesMarksACutHTMLPartBesideAWholeText(t *testing.T) {
+	f := newMessagesFixture(t, config.DefaultLimits.BodyCut)
+	doc := "<p>" + strings.Repeat("a", maxBodyValueBytes) + `</p><p><a href="https://example.com/lost">Lost</a></p>`
+	id := f.mailAt(1, jmaptest.Message{Text: "short", HTML: doc})
+	m := getMessages(t, f, 0, id).Messages[0]
+	if m.Text != "short" || !m.TextTruncated || m.NextOffset != 0 || slices.Contains(m.Links, "https://example.com/lost") {
+		t.Fatalf("text %q, truncated %v, next %d, links %v", m.Text, m.TextTruncated, m.NextOffset, m.Links)
+	}
+}
+
 func TestGetMessagesOffsetPastTheEndGivesEmptyText(t *testing.T) {
 	f := newMessagesFixture(t, config.DefaultLimits.BodyCut)
 	id := f.mailAt(1, jmaptest.Message{Text: "short"})

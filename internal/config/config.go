@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
@@ -187,6 +188,10 @@ func (m Mail) validate() error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
 		return errors.New("session_url is not an absolute http or https URL with a host and without user info")
 	}
+	// go-jmap refuses plain http for any other host at the first call.
+	if u.Scheme == "http" && !isLoopback(u.Hostname()) {
+		return errors.New("session_url: http is allowed for a loopback host only, use https")
+	}
 	if len(m.Accounts) == 0 {
 		return errors.New("accounts: at least one account is required")
 	}
@@ -259,4 +264,13 @@ func (l *Limits) applyDefaults() error {
 	l.CallDeadline = cmp.Or(l.CallDeadline, d.CallDeadline)
 	l.BodyCut = cmp.Or(l.BodyCut, d.BodyCut)
 	return nil
+}
+
+func isLoopback(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
 }

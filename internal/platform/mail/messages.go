@@ -133,9 +133,9 @@ func newMessage(e mail.Email, boxes mailboxIndex, offset, bodyCut int) Message {
 }
 
 // readBody returns the text of a message, its links, and whether Stalwart cut
-// a body value that the text comes from. The text is the text/plain part when
-// there is one, else the HTML part as plain text. The links come from the
-// HTML part when there is one, else from the plain text.
+// a body value that the text or the links come from. The text is the
+// text/plain part when there is one, else the HTML part as plain text. The
+// links come from the HTML part when there is one, else from the plain text.
 func readBody(e mail.Email) (text string, links []string, stalwartCut bool) {
 	plain, plainParts, plainCut := bodyParts(e, e.TextBody, "text/plain")
 	htmlDoc, htmlParts, htmlCut := bodyParts(e, e.HTMLBody, "text/html")
@@ -144,10 +144,11 @@ func readBody(e mail.Email) (text string, links []string, stalwartCut bool) {
 		htmlText, links = htmlToText(htmlDoc)
 	}
 	if plainParts > 0 {
-		text, stalwartCut = strings.ReplaceAll(plain, "\r\n", "\n"), plainCut
+		text = strings.ReplaceAll(plain, "\r\n", "\n")
 	} else {
-		text, stalwartCut = htmlText, htmlCut
+		text = htmlText
 	}
+	stalwartCut = plainCut || htmlCut
 	if htmlParts == 0 {
 		links = textLinks(text)
 	}
