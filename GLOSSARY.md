@@ -1,6 +1,6 @@
 # reach-mcp
 
-An MCP server that lets AI agents read from and act on social platforms with the owner's own accounts.
+An MCP server that lets AI agents read from and act on Platforms with the Owner's own Accounts and a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)).
 
 ## Language
 

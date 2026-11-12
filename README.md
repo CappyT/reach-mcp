@@ -1,6 +1,6 @@
 # reach-mcp
 
-An MCP server that gives AI Agents curated tools on the Owner's own Platform Accounts. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
+An MCP server that gives AI Agents curated tools on the Owner's own Platform Accounts and on a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)). [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
 
 ## Config
 
