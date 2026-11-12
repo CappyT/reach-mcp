@@ -36,28 +36,50 @@ func (c *call) run(ctx context.Context, capability string, fn func(ctx context.C
 	if err := acct.rejectedError(); err != nil {
 		return err
 	}
-	err := c.a.throttle.Do(ctx, acct.name, func(ctx context.Context) (err error) {
+	return c.a.throttle.Do(ctx, acct.name, func(ctx context.Context) (err error) {
 		defer func() { c.logCall(ctx, err) }()
-		sess, err := acct.client.Session(ctx)
-		if err != nil {
+		// A call that waited for its token or its slot may start after another
+		// call got the 401, so it checks the mark again before it sends.
+		if err := acct.rejectedError(); err != nil {
 			return err
 		}
-		if !strings.EqualFold(sess.Username, acct.address) {
-			return &tools.Error{Code: tools.CodeInternal, Msg: fmt.Sprintf("mail account %q has a key of %s", acct.name, sess.Username)}
-		}
-		id := sess.PrimaryAccounts[capability]
-		if id == "" {
-			return &tools.Error{Code: tools.CodeInternal, Msg: fmt.Sprintf("mail account %q: the session offers no %s", acct.name, capability)}
-		}
-		if err := acct.slots.acquire(ctx, sess.Core.MaxConcurrentRequests); err != nil {
-			return &tools.Error{Code: tools.CodeRateLimited, Msg: "the call deadline ended while waiting for a free Stalwart connection", Err: err}
-		}
-		defer acct.slots.release()
-		return fn(ctx, target{AccountID: id, Session: sess}, acct.client)
+		err = c.send(ctx, capability, fn)
+		c.markIfRejected(ctx, err)
+		return err
 	})
+}
+
+// markIfRejected sets the rejected-key mark when err is the 401 of Stalwart.
+func (c *call) markIfRejected(ctx context.Context, err error) {
 	if errors.Is(err, jmap.ErrUnauthorized) {
-		c.a.markRejected(ctx, acct)
+		c.a.markRejected(ctx, c.acct)
 	}
+}
+
+// send runs the steps of run that follow the throttle token. It sets the mark
+// before it frees the slot, so the next call in line sees it.
+func (c *call) send(ctx context.Context, capability string, fn func(ctx context.Context, t target, d stalwart.Doer) error) error {
+	acct := c.acct
+	sess, err := acct.client.Session(ctx)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(sess.Username, acct.address) {
+		return &tools.Error{Code: tools.CodeInternal, Msg: fmt.Sprintf("mail account %q has a key of %s", acct.name, sess.Username)}
+	}
+	id := sess.PrimaryAccounts[capability]
+	if id == "" {
+		return &tools.Error{Code: tools.CodeInternal, Msg: fmt.Sprintf("mail account %q: the session offers no %s", acct.name, capability)}
+	}
+	if err := acct.slots.acquire(ctx, sess.Core.MaxConcurrentRequests); err != nil {
+		return &tools.Error{Code: tools.CodeRateLimited, Msg: "the call deadline ended while waiting for a free Stalwart connection", Err: err}
+	}
+	defer acct.slots.release()
+	if err := acct.rejectedError(); err != nil {
+		return err
+	}
+	err = fn(ctx, target{AccountID: id, Session: sess}, acct.client)
+	c.markIfRejected(ctx, err)
 	return err
 }
 

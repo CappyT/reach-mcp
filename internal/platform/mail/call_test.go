@@ -3,7 +3,10 @@ package mail
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -166,5 +169,61 @@ func TestNewAdapterRefusesAMissingKey(t *testing.T) {
 	_, err := NewAdapter(testMail(srv), testLimits(), map[string]string{testAccount: ""}, nil, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), `"agents"`) || !strings.Contains(err.Error(), "MAIL_API_KEY") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+type countingTransport struct{ n atomic.Int64 }
+
+func (c *countingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	c.n.Add(1)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestRejectedKeySendsOneRequestWhenCallsAreQueued(t *testing.T) {
+	for name, tc := range map[string]struct {
+		burst int
+		slots int
+	}{
+		"waiting for a token": {burst: 1, slots: 4},
+		"waiting for a slot":  {burst: 100, slots: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := jmaptest.New(t)
+			srv.UpdateSession(func(c *jmaptest.SessionConfig) { c.MaxConcurrentRequests = tc.slots })
+			limits := testLimits()
+			limits.RatePerMinute, limits.Burst, limits.MaxWait = 600, tc.burst, 10*time.Second
+			transport := &countingTransport{}
+			a, err := NewAdapter(testMail(srv), limits, map[string]string{testAccount: jmaptest.DefaultToken},
+				&http.Client{Transport: transport}, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			newCall := func() *call { return &call{a: a, acct: a.accounts[testAccount], client: testClient, op: "mail_search"} }
+			if _, err := mailboxes(t.Context(), newCall()); err != nil {
+				t.Fatal(err)
+			}
+			srv.SetToken("revoked")
+			before := transport.n.Load()
+			var wg sync.WaitGroup
+			errs := make([]error, 4)
+			for i := range errs {
+				wg.Go(func() { _, errs[i] = mailboxes(t.Context(), newCall()) })
+			}
+			wg.Wait()
+			if n := transport.n.Load() - before; n != 1 {
+				t.Errorf("%d requests reached the server after the key was revoked, want 1", n)
+			}
+			rejected := 0
+			for i, err := range errs {
+				if errors.Is(err, jmap.ErrUnauthorized) {
+					rejected++
+				} else if te, ok := errors.AsType[*tools.Error](err); !ok || te.Code != tools.CodeNeedsImport {
+					t.Errorf("call %d: err = %v", i, err)
+				}
+			}
+			if rejected != 1 {
+				t.Errorf("%d calls got the 401, want 1", rejected)
+			}
+		})
 	}
 }
