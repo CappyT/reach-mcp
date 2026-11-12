@@ -52,7 +52,7 @@ limits:
 - `token_sha256`: the SHA-256 hex digest of the Client's bearer token. Make it with `reach-mcp token hash < token-file`. The plain token stays in the Client's own settings.
 - `accounts`: the granted Accounts, each as `<platform>/<account>`, with the exact case of the Account name. A `reddit/<account>` grant may name an Account that is not imported yet. A `mail/<account>` grant must name an Account that the `mail` section defines.
 - `default_accounts`: per Platform, the Account a call uses when it gives no `account`. It is required when the Client has more than one Account on a Platform, and it must name a granted Account.
-- `toolsets`: the granted Toolsets. `read` holds the Read actions of every Platform. `addresses` holds the Masked address tools of the mail Platform: `mail_list_addresses`, `mail_create_address` and `mail_disable_address`.
+- `toolsets`: the granted Toolsets. `read` holds the tools that fetch content. `addresses` holds `mail_list_addresses` and the two address Write actions of the mail Platform, `mail_create_address` and `mail_disable_address`.
 
 A Client sees a tool only when its Toolset is granted and the Client has at least one Account on the tool's Platform. In the example, `opencode` sees no tool.
 
