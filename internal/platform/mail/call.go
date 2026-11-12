@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -32,7 +33,10 @@ type target struct {
 // JMAP account id of capability, a free connection slot, fn.
 func (c *call) run(ctx context.Context, capability string, fn func(ctx context.Context, t target, d stalwart.Doer) error) error {
 	acct := c.acct
-	return c.a.throttle.Do(ctx, acct.name, func(ctx context.Context) (err error) {
+	if err := acct.rejectedError(); err != nil {
+		return err
+	}
+	err := c.a.throttle.Do(ctx, acct.name, func(ctx context.Context) (err error) {
 		defer func() { c.logCall(ctx, err) }()
 		sess, err := acct.client.Session(ctx)
 		if err != nil {
@@ -51,6 +55,10 @@ func (c *call) run(ctx context.Context, capability string, fn func(ctx context.C
 		defer acct.slots.release()
 		return fn(ctx, target{AccountID: id, Session: sess}, acct.client)
 	})
+	if errors.Is(err, jmap.ErrUnauthorized) {
+		c.a.markRejected(ctx, acct)
+	}
+	return err
 }
 
 // logCall writes the debug line of one request, for the tuning week to count
