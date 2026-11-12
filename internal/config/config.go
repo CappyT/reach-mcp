@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/mail"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,11 +19,30 @@ import (
 )
 
 // KnownToolsets lists the Toolsets a grant may name.
-var KnownToolsets = []string{"read"}
+var KnownToolsets = []string{"read", "addresses"}
 
 type Config struct {
+	// Mail is nil when the config has no mail section.
+	Mail    *Mail    `yaml:"mail"`
 	Clients []Client `yaml:"clients"`
 	Limits  Limits   `yaml:"limits"`
+}
+
+// Mail configures the mail Platform: one JMAP server and the Accounts that
+// reach it with an API key.
+type Mail struct {
+	SessionURL string        `yaml:"session_url"`
+	Accounts   []MailAccount `yaml:"accounts"`
+}
+
+// MailAccount is one mail Account. Address names the mailbox that the key
+// must belong to. APIKeyEnv names the environment variable that holds the
+// key, never the key itself.
+type MailAccount struct {
+	Name        string `yaml:"name"`
+	Address     string `yaml:"address"`
+	APIKeyEnv   string `yaml:"api_key_env"`
+	MaskedQuota int    `yaml:"masked_quota"`
 }
 
 type Client struct {
@@ -75,12 +96,16 @@ var DefaultLimits = Limits{
 	BodyCut:       4000,
 }
 
+// maxMaskedQuota is the largest masked_quota a mail Account may set.
+const maxMaskedQuota = 10000
+
 // knownPlatforms lists the Platforms this build has an adapter for.
-var knownPlatforms = map[string]bool{"reddit": true}
+var knownPlatforms = map[string]bool{"reddit": true, "mail": true}
 
 var (
 	clientName = regexp.MustCompile(`^[a-z0-9-]+$`)
 	sha256Hex  = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	envName    = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 )
 
 // Parse reads one YAML document and validates it.
@@ -105,6 +130,11 @@ func Parse(r io.Reader) (*Config, error) {
 }
 
 func (c *Config) validate() error {
+	if c.Mail != nil {
+		if err := c.Mail.validate(); err != nil {
+			return fmt.Errorf("mail: %w", err)
+		}
+	}
 	names := map[string]bool{}
 	digests := map[string]string{}
 	for i, cl := range c.Clients {
@@ -126,8 +156,72 @@ func (c *Config) validate() error {
 		if err := cl.validate(); err != nil {
 			return fmt.Errorf("client %q: %w", cl.Name, err)
 		}
+		if err := c.checkMailGrants(cl); err != nil {
+			return fmt.Errorf("client %q: %w", cl.Name, err)
+		}
 	}
 	return c.Limits.applyDefaults()
+}
+
+// checkMailGrants refuses a grant on a mail Account that the config does not
+// define. Reddit Accounts are imported later, so their grants have no such
+// check.
+func (c *Config) checkMailGrants(cl Client) error {
+	for _, a := range cl.Accounts {
+		if a.Platform != "mail" {
+			continue
+		}
+		if c.Mail == nil {
+			return fmt.Errorf("account %s: the config has no mail section", a)
+		}
+		if !slices.ContainsFunc(c.Mail.Accounts, func(m MailAccount) bool { return m.Name == a.Name }) {
+			return fmt.Errorf("account %s: the mail section defines no account %q", a, a.Name)
+		}
+	}
+	return nil
+}
+
+func (m Mail) validate() error {
+	u, err := url.Parse(m.SessionURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("session_url %q is not an absolute http or https URL", m.SessionURL)
+	}
+	if len(m.Accounts) == 0 {
+		return errors.New("accounts: at least one account is required")
+	}
+	names := map[string]bool{}
+	addresses := map[string]bool{}
+	envs := map[string]bool{}
+	for i, a := range m.Accounts {
+		if !clientName.MatchString(a.Name) {
+			return fmt.Errorf("accounts[%d]: name %q does not match [a-z0-9-]+", i, a.Name)
+		}
+		if names[a.Name] {
+			return fmt.Errorf("account %q: duplicate name", a.Name)
+		}
+		names[a.Name] = true
+		parsed, err := mail.ParseAddress(a.Address)
+		if err != nil {
+			return fmt.Errorf("account %q: address %q is not an email address", a.Name, a.Address)
+		}
+		// The adapter compares the address with the session username ignoring case.
+		lower := strings.ToLower(parsed.Address)
+		if addresses[lower] {
+			return fmt.Errorf("account %q: duplicate address %q", a.Name, a.Address)
+		}
+		addresses[lower] = true
+		if !envName.MatchString(a.APIKeyEnv) {
+			return fmt.Errorf("account %q: api_key_env %q does not match [A-Z_][A-Z0-9_]*", a.Name, a.APIKeyEnv)
+		}
+		if envs[a.APIKeyEnv] {
+			return fmt.Errorf("account %q: duplicate api_key_env %q", a.Name, a.APIKeyEnv)
+		}
+		envs[a.APIKeyEnv] = true
+		if a.MaskedQuota < 1 || a.MaskedQuota > maxMaskedQuota {
+			return fmt.Errorf("account %q: masked_quota %d is not between 1 and %d", a.Name, a.MaskedQuota, maxMaskedQuota)
+		}
+	}
+	return nil
 }
 
 func (cl Client) validate() error {
