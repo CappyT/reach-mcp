@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
@@ -91,6 +92,9 @@ func (a *Adapter) getMessages(ctx context.Context, c *call, in messagesIn) (mess
 		boxes = newMailboxIndex(boxList.List)
 		return nil
 	})
+	if len(in.IDs) > 1 && errors.Is(err, jmap.ErrTooLarge) {
+		return out, tools.Invalid("the messages are too large to read together, read them one id at a time")
+	}
 	if err != nil {
 		return out, err
 	}

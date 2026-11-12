@@ -185,3 +185,22 @@ func TestGetMessagesDoesNotLogMessageText(t *testing.T) {
 		t.Fatalf("the log holds message text or the API key:\n%s", logs)
 	}
 }
+
+func TestGetMessagesAsksForOneIDWhenTheAnswerIsTooLarge(t *testing.T) {
+	f := newMessagesFixture(t, config.DefaultLimits.BodyCut)
+	// A control character takes 6 bytes in JSON, so 5 messages exceed 8 MiB.
+	big := strings.Repeat("\x01", maxBodyValueBytes)
+	var ids []string
+	for i := range 5 {
+		ids = append(ids, f.mailAt(i+1, jmaptest.Message{Text: big, HTML: big}))
+	}
+	text, failed := f.callTool(t, "mail_get_messages", map[string]any{"ids": ids})
+	want := "invalid_argument: the messages are too large to read together, read them one id at a time"
+	if !failed || text != want {
+		t.Fatalf("got %v %q", failed, text)
+	}
+	one := getMessages(t, f, 0, ids[0])
+	if len(one.Messages) != 1 {
+		t.Fatalf("one id: %+v", one)
+	}
+}
