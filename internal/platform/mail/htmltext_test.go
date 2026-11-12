@@ -113,3 +113,10 @@ func TestTextLinks(t *testing.T) {
 		t.Fatalf("links = %v, want %v", got, want)
 	}
 }
+
+func TestHTMLToTextSeparatesTableCells(t *testing.T) {
+	text, _ := htmlToText(`<table><tr><td>a</td><td>b</td><th>c</th></tr></table>`)
+	if text != "a b c" {
+		t.Fatalf("text = %q, want %q", text, "a b c")
+	}
+}

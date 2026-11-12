@@ -111,6 +111,9 @@ func htmlToText(doc string) (string, []string) {
 			if blockTags[tag] {
 				w.newline()
 			}
+			if tag == "td" || tag == "th" {
+				w.space = true
+			}
 			if tag == "a" && hasAttr {
 				href = ""
 				for {

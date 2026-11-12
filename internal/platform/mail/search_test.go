@@ -57,6 +57,16 @@ func TestSearchMatchesAPlusAddressExactly(t *testing.T) {
 	}
 }
 
+func TestSearchFindsAPlusAddressInCc(t *testing.T) {
+	f := newSearchFixture(t)
+	want := f.mailAt(1, jmaptest.Message{To: addr("list@lists.example.net"), Cc: addr("agents+golangweekly@example.test")})
+	f.mailAt(2, jmaptest.Message{To: addr("list@lists.example.net")})
+	out := callOK[searchOut](t, f, "mail_search", map[string]any{"to": "agents+golangweekly@example.test"})
+	if got := ids(out); !slices.Equal(got, []string{want}) {
+		t.Fatalf("ids = %v, want [%s]", got, want)
+	}
+}
+
 func TestSearchDoesNotFindMailDeliveredByEnvelopeOnly(t *testing.T) {
 	f := newSearchFixture(t)
 	f.mailAt(1, jmaptest.Message{To: addr("list@lists.example.net"), Subject: "golangweekly digest"})

@@ -128,8 +128,11 @@ func (a *Adapter) search(ctx context.Context, c *call, in searchIn) (searchOut, 
 	for range 2 {
 		trash := c.acct.trash.id()
 		filter := &mail.Filter{
-			Text: in.Text, From: in.From, To: to, Subject: in.Subject,
+			Text: in.Text, From: in.From, Subject: in.Subject,
 			After: after, Before: before,
+		}
+		if to != "" {
+			filter.AnyOf = []mail.Filter{{To: to}, {Cc: to}}
 		}
 		if trash != "" {
 			filter.InMailboxOtherThan = []string{trash}
