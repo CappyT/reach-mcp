@@ -50,11 +50,23 @@ type account struct {
 	rejected atomic.Pointer[time.Time]
 }
 
-// trashCache remembers the id of the trash mailbox between searches.
+// trashCache remembers the id of the trash mailbox between searches. The empty
+// string stands for an unknown id and for an Account without a trash mailbox.
 type trashCache struct {
-	mu    sync.Mutex
-	known bool
-	id    string
+	mu     sync.Mutex
+	cached string
+}
+
+func (t *trashCache) id() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.cached
+}
+
+func (t *trashCache) set(id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.cached = id
 }
 
 // NewAdapter builds the adapter for the Accounts of cfg. keys maps an Account
@@ -128,5 +140,7 @@ func addTool[In server.AccountArg, Out any](a *Adapter, spec server.ToolSpec, h 
 
 // Tools returns every mail tool of this build.
 func (a *Adapter) Tools() []server.Tool {
-	return nil
+	return []server.Tool{
+		a.searchTool(),
+	}
 }
