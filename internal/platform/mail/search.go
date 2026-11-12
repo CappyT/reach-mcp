@@ -103,6 +103,7 @@ func (a *Adapter) search(ctx context.Context, c *call, in searchIn) (searchOut, 
 	if err != nil {
 		return out, err
 	}
+	in.To = strings.TrimSpace(in.To)
 	fp := in.fingerprint(c.acct.name)
 	var anchor string
 	if in.PageToken != "" {
@@ -116,7 +117,7 @@ func (a *Adapter) search(ctx context.Context, c *call, in searchIn) (searchOut, 
 		anchor = tok.Anchor
 	}
 
-	to := strings.TrimSpace(in.To)
+	to := in.To
 	queryLimit := limit
 	if to != "" {
 		queryLimit = 2 * limit

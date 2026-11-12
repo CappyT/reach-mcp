@@ -276,3 +276,15 @@ func TestSearchRefusesBadArguments(t *testing.T) {
 		t.Errorf("after: %q", text)
 	}
 }
+
+func TestSearchPageTokenIgnoresSpacesAroundTheRecipient(t *testing.T) {
+	f := newSearchFixture(t)
+	for i := 1; i <= 3; i++ {
+		f.mailAt(i, jmaptest.Message{To: addr("agents+shop@example.test")})
+	}
+	first := callOK[searchOut](t, f, "mail_search", map[string]any{"to": "agents+shop@example.test", "limit": 2})
+	second := callOK[searchOut](t, f, "mail_search", map[string]any{"to": " agents+shop@example.test ", "limit": 2, "page_token": first.NextPageToken})
+	if len(second.Items) != 1 {
+		t.Fatalf("second = %+v", second)
+	}
+}
