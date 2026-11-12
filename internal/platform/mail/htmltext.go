@@ -98,7 +98,10 @@ func htmlToText(doc string) (string, []string) {
 			name, hasAttr := z.TagName()
 			tag := string(name)
 			switch tag {
-			case "script", "style", "head":
+			case "script", "style":
+				// The tokenizer reads the content after <script/> as raw text too.
+				skip++
+			case "head":
 				if tt == html.StartTagToken {
 					skip++
 				}
