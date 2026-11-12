@@ -58,7 +58,7 @@ func newThrottle(t *testing.T, cfg Config, clock Clock) *Throttle {
 		cfg.IsRateLimited = func(err error) bool { return errors.Is(err, errTest429) }
 	}
 	if cfg.WindowEnd == nil {
-		cfg.WindowEnd = func(now time.Time) time.Time { return now.Truncate(10 * time.Minute).Add(10 * time.Minute) }
+		cfg.WindowEnd = func(now time.Time, _ error) time.Time { return now.Truncate(10 * time.Minute).Add(10 * time.Minute) }
 	}
 	th, err := New(cfg, clock)
 	if err != nil {
@@ -161,7 +161,7 @@ func TestCanceledWaitReturnsToken(t *testing.T) {
 func TestNewRejectsEmptyLimits(t *testing.T) {
 	hooks := Config{
 		IsRateLimited: func(error) bool { return false },
-		WindowEnd:     func(now time.Time) time.Time { return now },
+		WindowEnd:     func(now time.Time, _ error) time.Time { return now },
 	}
 	for _, cfg := range []Config{
 		{Burst: 1, IsRateLimited: hooks.IsRateLimited, WindowEnd: hooks.WindowEnd},

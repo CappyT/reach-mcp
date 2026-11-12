@@ -108,3 +108,41 @@ func TestWaiterFailsWhenAHoldStartsDuringItsWait(t *testing.T) {
 		t.Fatal("the waiting call reached the Platform during the hold")
 	}
 }
+
+// retryAfterError stands for a 429 that carries its own hold length.
+type retryAfterError struct{ after time.Duration }
+
+func (e *retryAfterError) Error() string { return "http 429" }
+
+func TestHoldEndsWhereWindowEndTakesItFromTheError(t *testing.T) {
+	clock := newFakeClock(time.Date(2026, 11, 11, 10, 3, 0, 0, time.UTC))
+	th := newThrottle(t, Config{
+		RatePerMinute: 600, Burst: 10, MaxWait: time.Second,
+		IsRateLimited: func(err error) bool { _, ok := errors.AsType[*retryAfterError](err); return ok },
+		WindowEnd: func(now time.Time, err error) time.Time {
+			if e, ok := errors.AsType[*retryAfterError](err); ok {
+				return now.Add(e.after)
+			}
+			return now.Add(time.Hour)
+		},
+	}, clock)
+
+	err := th.Do(t.Context(), "a", func(context.Context) error {
+		return fmt.Errorf("query: %w", &retryAfterError{after: 90 * time.Second})
+	})
+	rl, ok := errors.AsType[*RateLimitedError](err)
+	if !ok {
+		t.Fatalf("err = %v, want RateLimitedError", err)
+	}
+	end := time.Date(2026, 11, 11, 10, 4, 30, 0, time.UTC)
+	if !rl.RetryAt.Equal(end) {
+		t.Fatalf("RetryAt = %v, want %v", rl.RetryAt, end)
+	}
+
+	clock.Advance(89 * time.Second)
+	if err := th.Do(t.Context(), "a", func(context.Context) error { return nil }); err == nil {
+		t.Fatal("the Account was free before the end taken from the error")
+	}
+	clock.Advance(time.Second)
+	mustDo(t, th, "a")
+}

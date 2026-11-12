@@ -9,7 +9,7 @@ import (
 
 	"github.com/CappyT/go-reddit/gql"
 	"github.com/CappyT/go-reddit/model"
-	"github.com/CappyT/reach-mcp/internal/access"
+	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/throttle"
 	"github.com/CappyT/reach-mcp/internal/tools"
 )
@@ -17,18 +17,12 @@ import (
 // toolError gives the error of a tool call its code, as design.md ("Errors
 // and results") defines. The text never holds a response body.
 func (a *Adapter) toolError(ctx context.Context, account string, err error) error {
-	if err == nil {
-		return nil
-	}
-	if _, ok := errors.AsType[*tools.Error](err); ok {
-		return err
-	}
-	if _, ok := errors.AsType[*throttle.RateLimitedError](err); ok {
-		return err
-	}
-	if errors.Is(err, access.ErrOutsideGrant) {
-		return err
-	}
+	return server.ToolError(ctx, a.logger, platform, account, err, a.mapError)
+}
+
+// mapError holds the Reddit branches of toolError. It returns nil for an
+// error it does not know.
+func (a *Adapter) mapError(ctx context.Context, account string, err error) error {
 	if nf, ok := errors.AsType[*model.NotFoundError](err); ok {
 		return &tools.Error{Code: tools.CodeNotFound, Msg: fmt.Sprintf("%s %q not found", nf.Kind, nf.Name), Err: err}
 	}
@@ -38,11 +32,9 @@ func (a *Adapter) toolError(ctx context.Context, account string, err error) erro
 	if IsRateLimited(err) {
 		return &tools.Error{Code: tools.CodeRateLimited, Msg: "reddit rate limited the account", Err: err}
 	}
-	if errors.Is(err, throttle.ErrBudgetWait) {
-		return &tools.Error{Code: tools.CodeRateLimited, Msg: "the call deadline ended while the account waited for request budget", Err: err}
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return &tools.Error{Code: tools.CodeUpstream, Msg: "reddit did not answer before the call deadline", Err: err}
+	// The budget wait and the call deadline come before the branches below.
+	if errors.Is(err, throttle.ErrBudgetWait) || errors.Is(err, context.DeadlineExceeded) {
+		return nil
 	}
 	if gqlErrs, ok := errors.AsType[*gql.Errors](err); ok {
 		return &tools.Error{Code: tools.CodeUpstream, Msg: "reddit: " + graphQLMessages(*gqlErrs), Err: err}
@@ -55,9 +47,7 @@ func (a *Adapter) toolError(ctx context.Context, account string, err error) erro
 			slog.String("account", account), slog.String("error", err.Error()))
 		return &tools.Error{Code: tools.CodeInternal, Msg: "reddit operation built wrong", Err: err}
 	}
-	a.logger.LogAttrs(ctx, slog.LevelWarn, "reddit call failed",
-		slog.String("account", account), slog.String("error", err.Error()))
-	return &tools.Error{Code: tools.CodeUpstream, Msg: "reddit call failed", Err: err}
+	return nil
 }
 
 // graphQLMessages joins the messages of a GraphQL errors array, without the

@@ -27,8 +27,9 @@ type Config struct {
 	// IsRateLimited reports whether an error is the Platform's HTTP 429.
 	IsRateLimited func(error) bool
 	// WindowEnd returns when the Platform's rate-limit window that holds now
-	// ends. A 429 holds the Account until then.
-	WindowEnd func(now time.Time) time.Time
+	// ends. err is the 429 error, for a Platform that sends the end in it. A
+	// 429 holds the Account until then.
+	WindowEnd func(now time.Time, err error) time.Time
 }
 
 // ErrBudgetWait marks a call whose context ended while it waited for budget:
@@ -93,7 +94,7 @@ func (t *Throttle) Do(ctx context.Context, name string, fn func(context.Context)
 	}
 	err := fn(ctx)
 	if err != nil && t.cfg.IsRateLimited(err) {
-		return a.hold(t.cfg.WindowEnd(t.clock.Now()), err)
+		return a.hold(t.cfg.WindowEnd(t.clock.Now(), err), err)
 	}
 	return err
 }

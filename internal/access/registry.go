@@ -3,11 +3,12 @@ package access
 import "fmt"
 
 // Tool describes where a tool belongs: the Platform it calls and the Toolset
-// that grants it.
+// that grants it. Write is true for a Write action and false for a Read action.
 type Tool struct {
 	Name     string
 	Platform string
 	Toolset  string
+	Write    bool
 }
 
 // Registry maps every tool name of the server to its Tool, whatever the

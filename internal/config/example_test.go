@@ -30,6 +30,12 @@ func TestREADMEExampleParses(t *testing.T) {
 	if len(c.Clients) != 3 {
 		t.Errorf("clients = %d, want 3", len(c.Clients))
 	}
+	if c.Mail == nil || len(c.Mail.Accounts) != 1 {
+		t.Fatalf("mail = %+v, want one Account", c.Mail)
+	}
+	if a := c.Mail.Accounts[0]; a.Name != "agents" || a.Address != "agents@example.test" {
+		t.Errorf("mail Account = %+v, want agents with address agents@example.test", a)
+	}
 	if c.Limits != DefaultLimits {
 		t.Errorf("limits = %+v, want the defaults %+v", c.Limits, DefaultLimits)
 	}

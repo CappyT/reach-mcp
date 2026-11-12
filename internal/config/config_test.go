@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,77 @@ limits:
 	}
 }
 
+const mailAccount = `    - name: agents
+      address: agents@example.test
+      api_key_env: MAIL_API_KEY
+      masked_quota: 50
+`
+
+func mailAccountTwo(name, address, env string) string {
+	return "    - name: " + name + "\n      address: " + address + "\n      api_key_env: " + env + "\n      masked_quota: 5\n"
+}
+
+// mailConfig returns a config with a mail section that holds accounts, and
+// one Client that carries clientExtra.
+func mailConfig(accounts, clientExtra string) string {
+	return "mail:\n  session_url: https://post.example/jmap/session\n  accounts:\n" + accounts +
+		"clients:\n  - name: watcher\n    token_sha256: \"" + digestA + "\"\n" + clientExtra
+}
+
+func TestParseValidMail(t *testing.T) {
+	c, err := Parse(strings.NewReader(mailConfig(mailAccount+mailAccountTwo("other", "other@example.test", "OTHER_KEY"),
+		"    accounts: [\"reddit/JDoe42\", \"mail/agents\", \"mail/other\"]\n    default_accounts: {mail: agents}\n    toolsets: [read, addresses]\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Mail{
+		SessionURL: "https://post.example/jmap/session",
+		Accounts: []MailAccount{
+			{Name: "agents", Address: "agents@example.test", APIKeyEnv: "MAIL_API_KEY", MaskedQuota: 50},
+			{Name: "other", Address: "other@example.test", APIKeyEnv: "OTHER_KEY", MaskedQuota: 5},
+		},
+	}
+	if c.Mail == nil || c.Mail.SessionURL != want.SessionURL || !slices.Equal(c.Mail.Accounts, want.Accounts) {
+		t.Fatalf("mail = %+v, want %+v", c.Mail, want)
+	}
+	cl := c.Clients[0]
+	if !slices.Equal(cl.Toolsets, []string{"read", "addresses"}) || cl.Accounts[2] != (AccountRef{"mail", "other"}) {
+		t.Errorf("client = %+v", cl)
+	}
+}
+
+func TestParseValidMailBounds(t *testing.T) {
+	for name, tc := range map[string]struct{ url, quota string }{
+		"http for tests": {"http://127.0.0.1:8080/jmap/session", "1"},
+		"top quota":      {"https://post.example/jmap/session", "10000"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			accounts := strings.Replace(mailAccount, "masked_quota: 50", "masked_quota: "+tc.quota, 1)
+			y := strings.Replace(mailConfig(accounts, ""), "https://post.example/jmap/session", tc.url, 1)
+			if _, err := Parse(strings.NewReader(y)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestParseWithoutMail(t *testing.T) {
+	c, err := Parse(strings.NewReader("clients:\n  - name: watcher\n    token_sha256: \"" + digestA + "\"\n    accounts: [reddit/JDoe42]\n    toolsets: [read]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Mail != nil {
+		t.Errorf("mail = %+v, want nil", c.Mail)
+	}
+}
+
+func TestParseRedditGrantNeedsNoDefinedAccount(t *testing.T) {
+	y := mailConfig(mailAccount, "    accounts: [reddit/NotImportedYet, mail/agents]\n    default_accounts: {reddit: NotImportedYet}\n")
+	if _, err := Parse(strings.NewReader(y)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestParseRejects(t *testing.T) {
 	client := func(extra string) string {
 		return "clients:\n  - name: claude-code\n    token_sha256: \"" + digestA + "\"\n" + extra
@@ -77,12 +149,48 @@ func TestParseRejects(t *testing.T) {
 		"shared digest":   {client("  - name: other\n    token_sha256: \"" + digestA + "\"\n"), `same as client "claude-code"`},
 		"negative limit":  {"limits:\n  burst: -1\n", "must not be negative"},
 		"empty document":  {"", "empty"},
+
+		"mail grant without mail section": {client("    accounts: [mail/agents]\n"), "account mail/agents: the config has no mail section"},
+		"mail grant of undefined account": {mailConfig(mailAccount, "    accounts: [mail/other]\n"), `account mail/other: the mail section defines no account "other"`},
+		"unknown mail key":                {"mail:\n  session_url: https://post.example/jmap/session\n  host: x\n", "field host not found"},
+		"unknown mail account key":        {mailConfig(mailAccount+"      key: x\n", ""), "field key not found"},
+		"empty mail section":              {"mail: {}\n", "session_url"},
+		"missing session_url":             {"mail:\n  accounts:\n" + mailAccount, "session_url"},
+		"relative session_url":            {"mail:\n  session_url: /jmap/session\n  accounts:\n" + mailAccount, "session_url"},
+		"ftp session_url":                 {"mail:\n  session_url: ftp://post.example/jmap/session\n  accounts:\n" + mailAccount, "session_url"},
+		"hostless session_url":            {"mail:\n  session_url: https:///jmap/session\n  accounts:\n" + mailAccount, "session_url"},
+		"no mail accounts":                {"mail:\n  session_url: https://post.example/jmap/session\n  accounts: []\n", "at least one account"},
+		"bad mail account name":           {mailConfig(strings.Replace(mailAccount, "name: agents", "name: Agents", 1), ""), `name "Agents" does not match`},
+		"empty mail account name":         {mailConfig(strings.Replace(mailAccount, "name: agents", `name: ""`, 1), ""), "does not match"},
+		"bad mail address":                {mailConfig(strings.Replace(mailAccount, "agents@example.test", "agents", 1), ""), `address "agents" is not a bare email address`},
+		"empty mail address":              {mailConfig(strings.Replace(mailAccount, "agents@example.test", `""`, 1), ""), "is not a bare email address"},
+		"address with a name":             {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'Agents <agents@example.test>'`, 1), ""), "is not a bare email address"},
+		"address in angle brackets":       {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'<agents@example.test>'`, 1), ""), "is not a bare email address"},
+		"address with spaces":             {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'  agents@example.test '`, 1), ""), "is not a bare email address"},
+		"address with a comment":          {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'agents@example.test (bot)'`, 1), ""), "is not a bare email address"},
+		"address with a quoted local":     {mailConfig(strings.Replace(mailAccount, "agents@example.test", `'"a b"@example.test'`, 1), ""), "is not a bare email address"},
+		"session_url with user and key":   {"mail:\n  session_url: https://user:secret@post.example/jmap/session\n  accounts:\n" + mailAccount, "without user info"},
+		"session_url with user":           {"mail:\n  session_url: https://user@post.example/jmap/session\n  accounts:\n" + mailAccount, "without user info"},
+		"session_url with a port only":    {"mail:\n  session_url: https://:8080/jmap/session\n  accounts:\n" + mailAccount, "with a host"},
+		"lowercase api_key_env":           {mailConfig(strings.Replace(mailAccount, "MAIL_API_KEY", "mail_api_key", 1), ""), "api_key_env"},
+		"leading number api_key_env":      {mailConfig(strings.Replace(mailAccount, "MAIL_API_KEY", "1KEY", 1), ""), "api_key_env"},
+		"empty api_key_env":               {mailConfig(strings.Replace(mailAccount, "MAIL_API_KEY", `""`, 1), ""), "api_key_env"},
+		"zero masked_quota":               {mailConfig(strings.Replace(mailAccount, "masked_quota: 50", "masked_quota: 0", 1), ""), "masked_quota 0"},
+		"missing masked_quota":            {mailConfig(strings.Replace(mailAccount, "      masked_quota: 50\n", "", 1), ""), "masked_quota 0"},
+		"huge masked_quota":               {mailConfig(strings.Replace(mailAccount, "masked_quota: 50", "masked_quota: 10001", 1), ""), "masked_quota 10001"},
+		"negative masked_quota":           {mailConfig(strings.Replace(mailAccount, "masked_quota: 50", "masked_quota: -1", 1), ""), "masked_quota -1"},
+		"duplicate mail account name":     {mailConfig(mailAccount+mailAccountTwo("agents", "other@example.test", "OTHER_KEY"), ""), `account "agents": duplicate name`},
+		"duplicate mail address":          {mailConfig(mailAccount+mailAccountTwo("other", "AGENTS@example.test", "OTHER_KEY"), ""), `account "other": duplicate address`},
+		"duplicate mail api_key_env":      {mailConfig(mailAccount+mailAccountTwo("other", "other@example.test", "MAIL_API_KEY"), ""), `account "other": duplicate api_key_env`},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			_, err := Parse(strings.NewReader(tc.yaml))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+			if strings.Contains(err.Error(), "secret") {
+				t.Fatalf("err = %v, holds the user info of the URL", err)
 			}
 		})
 	}

@@ -35,8 +35,8 @@ func TestWindowEndIsTheNextTenMinuteBoundary(t *testing.T) {
 		{at(10, 9, 59), at(10, 10, 0)},
 		{at(10, 10, 0), at(10, 20, 0)},
 	} {
-		if got := WindowEnd(tc.now); !got.Equal(tc.want) {
-			t.Errorf("WindowEnd(%v) = %v, want %v", tc.now, got, tc.want)
+		if got := WindowEnd(tc.now, nil); !got.Equal(tc.want) {
+			t.Errorf("WindowEnd(%v, nil) = %v, want %v", tc.now, got, tc.want)
 		}
 	}
 }

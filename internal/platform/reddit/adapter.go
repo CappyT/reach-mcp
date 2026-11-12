@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"reflect"
 
 	reddit "github.com/CappyT/go-reddit"
 	"github.com/CappyT/go-reddit/gql"
-	"github.com/CappyT/reach-mcp/internal/access"
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/throttle"
@@ -54,8 +52,14 @@ type Common struct {
 
 func (c Common) common() Common { return c }
 
+// AccountName gives the account argument to the shared tool frame.
+func (c Common) AccountName() string { return c.Account }
+
 // input is the constraint of every tool's argument struct, which embeds Common.
-type input interface{ common() Common }
+type input interface {
+	server.AccountArg
+	common() Common
+}
 
 // call is one tool call as one Account. Its operations run one after the
 // other: do is not safe for concurrent use.
@@ -136,46 +140,18 @@ func (a *Adapter) logCall(ctx context.Context, c *call, op string, err error) {
 // edits the tool before it is added: enums, bounds, or a hand-written output
 // schema for a type that jsonschema cannot infer.
 func addTool[In input, Out any](a *Adapter, name, description string, shape func(*mcp.Tool), h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
-	tool := access.Tool{Name: name, Platform: platform, Toolset: toolsetRead}
-	return server.Tool{
-		Tool: tool,
-		Add: func(s *mcp.Server, g *access.Grant) {
-			t := &mcp.Tool{
-				Name:        name,
-				Description: description,
-				Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(true)},
-			}
-			if shape != nil {
-				shape(t)
-			}
-			mcp.AddTool(s, t, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-				var zero Out
-				ctx, cancel := context.WithTimeout(ctx, a.limits.CallDeadline)
-				defer cancel()
-				args := in.common()
-				account, err := g.ResolveAccount(platform, args.Account)
-				if err != nil {
-					return nil, zero, err
-				}
-				out, err := h(ctx, &call{a: a, account: account, nsfw: args.IncludeNSFW}, in)
-				if err != nil {
-					return nil, zero, a.toolError(ctx, account, err)
-				}
-				return nil, out, nil
-			})
-		},
+	spec := server.ToolSpec{
+		Name: name, Description: description, Platform: platform, Toolset: toolsetRead,
+		Shape: shape, Logger: a.logger,
 	}
+	return server.AddTool(spec, a.limits.CallDeadline, a.mapError, func(ctx context.Context, c server.Call, in In) (Out, error) {
+		return h(ctx, &call{a: a, account: c.Account, nsfw: in.common().IncludeNSFW}, in)
+	})
 }
 
 // schemaFor returns the inferred JSON schema of T, for a shape function to
-// edit. T is a type of this package, so a failure is a bug.
-func schemaFor[T any]() *jsonschema.Schema {
-	s, err := jsonschema.For[T](nil)
-	if err != nil {
-		panic("reddit: schema of " + reflect.TypeFor[T]().String() + ": " + err.Error())
-	}
-	return s
-}
+// edit.
+func schemaFor[T any]() *jsonschema.Schema { return server.SchemaFor[T]() }
 
 // Tools returns every Reddit tool of this build.
 func (a *Adapter) Tools() []server.Tool {

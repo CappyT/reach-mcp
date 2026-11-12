@@ -14,6 +14,7 @@ import (
 	greddit "github.com/CappyT/go-reddit"
 
 	"github.com/CappyT/reach-mcp/internal/config"
+	"github.com/CappyT/reach-mcp/internal/platform/mail"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/store"
@@ -23,11 +24,14 @@ import (
 const shutdownGrace = 20 * time.Second
 
 // serveDeps holds what tests replace: the log destination, the Reddit
-// endpoints, and a hook that learns the bound MCP address.
+// endpoints, the environment, and a hook that learns the bound MCP address.
 type serveDeps struct {
 	logOut     io.Writer
 	redditOpts []greddit.Option
-	ready      func(mcpAddr string)
+	// getenv reads the API key variables of the mail Accounts. A nil getenv
+	// selects os.Getenv.
+	getenv func(string) string
+	ready  func(mcpAddr string)
 }
 
 func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
@@ -39,6 +43,10 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	logger := slog.New(redactor.Handler(slog.NewJSONHandler(deps.logOut, &slog.HandlerOptions{Level: o.LogLevel})))
 
 	cfg, err := loadConfig(o.Config)
+	if err != nil {
+		return err
+	}
+	mailAdapter, err := newMailAdapter(cfg, deps.getenv, redactor, logger)
 	if err != nil {
 		return err
 	}
@@ -56,7 +64,13 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	if err != nil {
 		return fmt.Errorf("reddit: %w", err)
 	}
-	mcpHandler, err := server.NewMCPHandler(cfg.Clients, adapter.Tools())
+	toolList := adapter.Tools()
+	admins := map[string]server.AccountAdmin{"reddit": sessions}
+	if mailAdapter != nil {
+		toolList = append(toolList, mailAdapter.Tools()...)
+		admins["mail"] = mailAdapter
+	}
+	mcpHandler, err := server.NewMCPHandler(cfg.Clients, toolList)
 	if err != nil {
 		return err
 	}
@@ -85,8 +99,7 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 		errs <- server.Serve(ctx, mcpLn, server.NewHTTPHandler(mcpHandler, db, logger), shutdownGrace, logger)
 	}()
 	go func() {
-		admin := server.NewAdminHandler(map[string]server.AccountAdmin{"reddit": sessions}, logger)
-		errs <- server.Serve(ctx, adminLn, admin, shutdownGrace, logger)
+		errs <- server.Serve(ctx, adminLn, server.NewAdminHandler(admins, logger), shutdownGrace, logger)
 	}()
 
 	// The first server to stop, by SIGTERM or by a failure, stops the other.
@@ -95,6 +108,26 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	err = errors.Join(err, <-errs)
 	logger.LogAttrs(context.WithoutCancel(ctx), slog.LevelInfo, "stopped")
 	return err
+}
+
+// newMailAdapter reads the API key of each mail Account from the environment,
+// registers every key with the redactor, and builds the adapter. A config
+// without a mail section builds none. It refuses an unset or empty variable.
+func newMailAdapter(cfg *config.Config, getenv func(string) string, redactor *server.Redactor, logger *slog.Logger) (*mail.Adapter, error) {
+	if cfg.Mail == nil {
+		return nil, nil
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	keys := make(map[string]string, len(cfg.Mail.Accounts))
+	for _, a := range cfg.Mail.Accounts {
+		keys[a.Name] = getenv(a.APIKeyEnv)
+		if keys[a.Name] != "" {
+			redactor.Add(keys[a.Name])
+		}
+	}
+	return mail.NewAdapter(*cfg.Mail, cfg.Limits, keys, nil, logger, nil)
 }
 
 func loadConfig(path string) (*config.Config, error) {

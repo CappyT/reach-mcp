@@ -1,12 +1,19 @@
 # reach-mcp
 
-An MCP server that gives AI Agents curated tools on the Owner's own Platform Accounts. [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
+An MCP server that gives AI Agents curated tools on the Owner's own Platform Accounts and on a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)). [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
 
 ## Config
 
 `reach-mcp serve --config <file>` reads one YAML file. The server reads it only at start, so a change needs a restart.
 
 ```yaml
+mail:
+  session_url: https://mail.example.com/jmap/session
+  accounts:
+    - name: agents
+      address: agents@example.test
+      api_key_env: MAIL_API_KEY
+      masked_quota: 50
 clients:
   - name: claude-code
     token_sha256: "d15b97b10e14b8861eaef70a7eb0c7741daef8e83bd8f7e9b117a8a34b6cc1bb"
@@ -14,10 +21,10 @@ clients:
     toolsets: [read]
   - name: watcher
     token_sha256: "7d860e0693ddd6ba617a8ddee809bd80804097fcf797ff3856f3a9ced23caace"
-    accounts: ["reddit/JDoe42", "reddit/JDoe42_alt"]
+    accounts: ["reddit/JDoe42", "reddit/JDoe42_alt", "mail/agents"]
     default_accounts:
       reddit: JDoe42
-    toolsets: [read]
+    toolsets: [read, addresses]
   - name: opencode
     token_sha256: "60d3a99d03d451ccf71d719eb9bec79a28ab8b8d37591b5abac19727193eb1ed"
     accounts: []
@@ -30,13 +37,22 @@ limits:
   body_cut: 4000
 ```
 
+`mail` configures the mail Platform. The section is optional. Without it the server has no mail tools, and a `mail/<name>` grant fails the config load:
+
+- `session_url`: the absolute `http` or `https` URL of the JMAP session resource, with a host and without user info.
+- `accounts`: at least one mail Account, each with:
+  - `name`: `[a-z0-9-]+`, unique. It is a free label for the grant.
+  - `address`: the bare email address of the mailbox that the API key belongs to (`name@domain`, without a display name or spaces), unique. On every call the server compares it with the `username` of the JMAP session, ignoring case. A key of another mailbox fails the call with `internal:`.
+  - `api_key_env`: the name of the environment variable that holds the API key, `[A-Z_][A-Z0-9_]*`, unique. The config never holds the key.
+  - `masked_quota`: 1 to 10000. Set it to the `maxMaskedAddresses` quota of the mailbox. `mail_list_addresses` shows it as the maximum, because the key cannot read the quota.
+
 `clients` lists every Client that may connect:
 
 - `name`: the Client name, `[a-z0-9-]+`, unique.
 - `token_sha256`: the SHA-256 hex digest of the Client's bearer token. Make it with `reach-mcp token hash < token-file`. The plain token stays in the Client's own settings.
-- `accounts`: the granted Accounts, each as `<platform>/<account>`, with the exact case of the Account name. A grant may name an Account that is not imported yet.
+- `accounts`: the granted Accounts, each as `<platform>/<account>`, with the exact case of the Account name. A `reddit/<account>` grant may name an Account that is not imported yet. A `mail/<account>` grant must name an Account that the `mail` section defines.
 - `default_accounts`: per Platform, the Account a call uses when it gives no `account`. It is required when the Client has more than one Account on a Platform, and it must name a granted Account.
-- `toolsets`: the granted Toolsets. The only Toolset is `read`.
+- `toolsets`: the granted Toolsets. `read` holds the tools that fetch content. `addresses` holds `mail_list_addresses` and the two address Write actions of the mail Platform, `mail_create_address` and `mail_disable_address`.
 
 A Client sees a tool only when its Toolset is granted and the Client has at least one Account on the tool's Platform. In the example, `opencode` sees no tool.
 
@@ -47,11 +63,16 @@ A Client sees a tool only when its Toolset is granted and the Client has at leas
 - `call_deadline`: the time limit of one tool call.
 - `body_cut`: the number of characters after which a post or comment body is cut.
 
-The server refuses to start on an unknown key, a duplicate Client name, an unknown Toolset, a malformed Account, a default Account outside the grant, or a missing default Account.
+The server refuses to start on an unknown key, a duplicate Client name, an unknown Toolset, a malformed Account, a default Account outside the grant, or a missing default Account. It also refuses to start in these mail cases:
+
+- a `mail` section with a missing or malformed `session_url`, or without Accounts;
+- a mail Account with a bad `name`, `address`, `api_key_env` or `masked_quota`, or with a `name`, `address` or `api_key_env` that another mail Account already uses;
+- a `mail/<account>` grant on an Account that the config does not define, or any `mail/<account>` grant when the config has no `mail` section;
+- an `api_key_env` variable that is unset or empty. The error names the Account and the variable.
 
 ## Build
 
-`go-reddit` is a private module. `GOPRIVATE` makes Go fetch it straight from GitHub, so a local build needs read access to `CappyT/go-reddit`:
+`go-reddit` and `go-jmap` are private modules. `GOPRIVATE` makes Go fetch them straight from GitHub, so a local build needs read access to `CappyT/go-reddit` and `CappyT/go-jmap`:
 
 ```sh
 export GOPRIVATE='github.com/CappyT/*'
@@ -59,18 +80,20 @@ go build ./cmd/reach-mcp
 go test -race ./...
 ```
 
-The image fetches `go-reddit` over SSH with a read-only deploy key on `CappyT/go-reddit`, passed as the build secret `goreddit_key`:
+The image fetches each private module over SSH with a read-only deploy key on that repo. The build secrets are `goreddit_key` and `gojmap_key`:
 
 ```sh
-docker build --secret id=goreddit_key,src=<key file> -t reach-mcp .
+docker build --secret id=goreddit_key,src=<key file> --secret id=gojmap_key,src=<key file> -t reach-mcp .
 docker run --rm reach-mcp --help
 ```
 
-CI (`.github/workflows/ci.yaml`) runs `gofmt`, `go vet` and `go test -race` on every push. On a `v*` tag it pushes `ghcr.io/cappyt/reach-mcp:<tag>`. The Actions secret `GOREDDIT_DEPLOY_KEY` holds the private half of the deploy key.
+GitHub ties an SSH session to the first deploy key that it accepts, so one `ssh -i` command cannot serve two repos. Each private module has its own SSH host alias (`github-goreddit`, `github-gojmap`) with its own `IdentityFile` and `IdentitiesOnly yes`, and its own rewrite, for example `git config url."git@github-gojmap:CappyT/go-jmap".insteadOf "https://github.com/CappyT/go-jmap"`. The Dockerfile and the CI jobs use this setup.
+
+CI (`.github/workflows/ci.yaml`) runs `gofmt`, `go vet` and `go test -race` on every push. On a `v*` tag it pushes `ghcr.io/cappyt/reach-mcp:<tag>`. The Actions secrets `GOREDDIT_DEPLOY_KEY` and `GOJMAP_DEPLOY_KEY` hold the private halves of the deploy keys.
 
 ## Operations
 
-`serve` takes `--config`, `--db`, `--admin-socket`, `--listen` and `--log-level` (`debug`, `info`, `warn` or `error`; default `info`). At `debug` it logs one `reddit call` line per Reddit request.
+`serve` takes `--config`, `--db`, `--admin-socket`, `--listen` and `--log-level` (`debug`, `info`, `warn` or `error`; default `info`). At `debug` it logs one `reddit call` line per Reddit request and one `mail call` line per mail request. A `mail call` line holds `account`, `op` (the tool name), `ok` and `rate_limited`.
 
 The admin commands talk to the running server over its admin Unix socket. In the cluster, run them in the pod:
 
@@ -78,14 +101,22 @@ The admin commands talk to the running server over its admin Unix socket. In the
 # Import a Reddit Account from a reddit_session cookie (stdin, or --cookie-file).
 kubectl exec -i -n reach-mcp reach-mcp-0 -- /reach-mcp account import reddit --account JDoe42 < cookie
 
-# List the stored Accounts, with dead_since for an Account whose session Reddit rejected.
+# List the Accounts, with dead_since for an Account whose session or API key the Platform rejected.
 kubectl exec -n reach-mcp reach-mcp-0 -- /reach-mcp account list
 ```
 
-An Account with `dead_since` needs a new import. Take the cookie from a dedicated login: a private browser window, closed without logging out, so the browser and the server never share one rotating cookie.
+A Reddit Account with `dead_since` needs a new import. Take the cookie from a dedicated login: a private browser window, closed without logging out, so the browser and the server never share one rotating cookie.
+
+A mail Account with `dead_since` has an API key that Stalwart rejected. The server then sends no request for that Account until the next restart. `account import` does not apply to mail: it answers 405, because a mail API key comes only from the environment. Rotate the key as below.
 
 To rotate a Client token:
 
 1. Make a new token, for example `openssl rand -base64 32 | tr -d '\n' > token`.
 2. Put its digest, `reach-mcp token hash < token`, in the Client's `token_sha256` in the ConfigMap. Reloader restarts the pod, and the old token stops working.
 3. Put the new token in the Client's settings and in the secret store.
+
+To rotate a mail API key:
+
+1. In the Stalwart WebUI, make a new API key for the mailbox of the Account, with only the permissions the mail tools use: `authenticate`, `jmapMailboxGet`, `jmapEmailGet`, `jmapEmailQuery`, `sysMaskedEmailGet`, `sysMaskedEmailCreate` and `sysMaskedEmailUpdate`. The key must not send mail.
+2. Put the new key in the secret store (`/reach-mcp/MAIL_API_KEY`). The ExternalSecret updates the Secret that `api_key_env` reads, and Reloader restarts the pod. The `dead_since` mark ends with the restart.
+3. Check that `reach-mcp account list` shows the mail Account without `dead_since`, then revoke the old key in the WebUI.
