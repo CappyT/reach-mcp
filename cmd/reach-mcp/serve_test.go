@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -57,21 +58,54 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
+// serveSetup varies the config and the environment of a serve test. The
+// zero value serves reddit/JDoe42 only.
+type serveSetup struct {
+	// mail is the mail section of the config, without a trailing newline.
+	mail string
+	// accounts replaces the granted Accounts of the Client claude-code.
+	accounts string
+	toolsets string
+	getenv   func(string) string
+	logLevel slog.Level
+}
+
 // startServe runs serve on a free port with the fake Reddit and one Client,
 // claude-code, granted read on reddit/JDoe42.
 func startServe(t *testing.T) *serveHarness {
 	t.Helper()
-	dir := t.TempDir()
+	return startServeWith(t, serveSetup{})
+}
+
+// serveConfig writes the config file of a serve test and returns its path.
+func serveConfig(t *testing.T, dir string, setup serveSetup) string {
+	t.Helper()
 	sum := sha256.Sum256([]byte(e2eToken))
+	accounts, toolsets := setup.accounts, setup.toolsets
+	if accounts == "" {
+		accounts = "[reddit/JDoe42]"
+	}
+	if toolsets == "" {
+		toolsets = "[read]"
+	}
 	cfg := filepath.Join(dir, "config.yaml")
-	if err := os.WriteFile(cfg, []byte(`clients:
+	text := setup.mail + `
+clients:
   - name: claude-code
-    token_sha256: `+hex.EncodeToString(sum[:])+`
-    accounts: [reddit/JDoe42]
-    toolsets: [read]
-`), 0o600); err != nil {
+    token_sha256: ` + hex.EncodeToString(sum[:]) + `
+    accounts: ` + accounts + `
+    toolsets: ` + toolsets + `
+`
+	if err := os.WriteFile(cfg, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	return cfg
+}
+
+func startServeWith(t *testing.T, setup serveSetup) *serveHarness {
+	t.Helper()
+	dir := t.TempDir()
+	cfg := serveConfig(t, dir, setup)
 	h := &serveHarness{
 		fake:   reddittest.New(t),
 		socket: filepath.Join(dir, "admin.sock"),
@@ -81,11 +115,12 @@ func startServe(t *testing.T) *serveHarness {
 	ready := make(chan string, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	h.stop = cancel
-	o := serveOptions{Config: cfg, DB: filepath.Join(dir, "reach.db"), AdminSocket: h.socket, Listen: "127.0.0.1:0"}
+	o := serveOptions{Config: cfg, DB: filepath.Join(dir, "reach.db"), AdminSocket: h.socket, Listen: "127.0.0.1:0", LogLevel: setup.logLevel}
 	go func() {
 		h.done <- runServe(ctx, o, serveDeps{
 			logOut:     h.logs,
 			redditOpts: h.fake.Options(),
+			getenv:     setup.getenv,
 			ready:      func(addr string) { ready <- addr },
 		})
 	}()
