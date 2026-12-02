@@ -1,6 +1,6 @@
 # reach-mcp
 
-An MCP server that gives AI Agents curated tools on the Owner's own Platform Accounts and on a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)). [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
+An MCP server that gives AI Agents curated tools on the Owner's own Platform Accounts, on a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)) and on anonymous Amazon storefront Accounts ([ADR 0011](docs/adr/0011-anonymous-amazon-storefront.md)). [`GLOSSARY.md`](GLOSSARY.md) defines the terms.
 
 ## Config
 
@@ -14,10 +14,14 @@ mail:
       address: agents@example.test
       api_key_env: MAIL_API_KEY
       masked_quota: 50
+amazon:
+  accounts:
+    - name: it
+      marketplace: IT
 clients:
   - name: claude-code
     token_sha256: "d15b97b10e14b8861eaef70a7eb0c7741daef8e83bd8f7e9b117a8a34b6cc1bb"
-    accounts: ["reddit/JDoe42"]
+    accounts: ["reddit/JDoe42", "amazon/it"]
     toolsets: [read]
   - name: watcher
     token_sha256: "7d860e0693ddd6ba617a8ddee809bd80804097fcf797ff3856f3a9ced23caace"
@@ -46,13 +50,19 @@ limits:
   - `api_key_env`: the name of the environment variable that holds the API key, `[A-Z_][A-Z0-9_]*`, unique. The config never holds the key.
   - `masked_quota`: 1 to 10000. Set it to the `maxMaskedAddresses` quota of the mailbox. `mail_list_addresses` shows it as the maximum, because the key cannot read the quota.
 
+`amazon` configures the Amazon Platform. An Amazon Account is one anonymous storefront and takes no credential ([ADR 0011](docs/adr/0011-anonymous-amazon-storefront.md)). The section is optional. Without it the server has no Amazon tools, and an `amazon/<name>` grant fails the config load:
+
+- `accounts`: at least one Amazon Account, each with:
+  - `name`: `[a-z0-9-]+`, unique. It is a free label for the grant.
+  - `marketplace`: the storefront designator. The server accepts `IT` only, the one storefront that go-amazon parses cleanly. Each marketplace appears once.
+
 `clients` lists every Client that may connect:
 
 - `name`: the Client name, `[a-z0-9-]+`, unique.
 - `token_sha256`: the SHA-256 hex digest of the Client's bearer token. Make it with `reach-mcp token hash < token-file`. The plain token stays in the Client's own settings.
-- `accounts`: the granted Accounts, each as `<platform>/<account>`, with the exact case of the Account name. A `reddit/<account>` grant may name an Account that is not imported yet. A `mail/<account>` grant must name an Account that the `mail` section defines.
+- `accounts`: the granted Accounts, each as `<platform>/<account>`, with the exact case of the Account name. A `reddit/<account>` grant may name an Account that is not imported yet. A `mail/<account>` or `amazon/<account>` grant must name an Account that the `mail` or `amazon` section defines.
 - `default_accounts`: per Platform, the Account a call uses when it gives no `account`. It is required when the Client has more than one Account on a Platform, and it must name a granted Account.
-- `toolsets`: the granted Toolsets. `read` holds the tools that fetch content. `addresses` holds `mail_list_addresses` and the two address Write actions of the mail Platform, `mail_create_address` and `mail_disable_address`.
+- `toolsets`: the granted Toolsets. `read` holds the tools that fetch content, among them `amazon_search` and `amazon_get_product`. `addresses` holds `mail_list_addresses` and the two address Write actions of the mail Platform, `mail_create_address` and `mail_disable_address`.
 
 A Client sees a tool only when its Toolset is granted and the Client has at least one Account on the tool's Platform. In the example, `opencode` sees no tool.
 
@@ -61,7 +71,7 @@ A Client sees a tool only when its Toolset is granted and the Client has at leas
 - `rate_per_minute` and `burst`: the request bucket of each Account.
 - `max_wait`: the longest wait for a bucket token before a call fails with `rate_limited:`.
 - `call_deadline`: the time limit of one tool call.
-- `body_cut`: the number of characters after which a post or comment body is cut.
+- `body_cut`: the number of characters after which a post or comment body, or a product description, is cut.
 
 The server refuses to start on an unknown key, a duplicate Client name, an unknown Toolset, a malformed Account, a default Account outside the grant, or a missing default Account. It also refuses to start in these mail cases:
 
@@ -70,9 +80,15 @@ The server refuses to start on an unknown key, a duplicate Client name, an unkno
 - a `mail/<account>` grant on an Account that the config does not define, or any `mail/<account>` grant when the config has no `mail` section;
 - an `api_key_env` variable that is unset or empty. The error names the Account and the variable.
 
+It refuses to start in these Amazon cases:
+
+- an `amazon` section without Accounts;
+- an Amazon Account with a bad `name`, a `marketplace` other than `IT`, or a `name` or `marketplace` that another Amazon Account already uses;
+- an `amazon/<account>` grant on an Account that the config does not define, or any `amazon/<account>` grant when the config has no `amazon` section.
+
 ## Build
 
-`go-reddit` and `go-jmap` are private modules. `GOPRIVATE` makes Go fetch them straight from GitHub, so a local build needs read access to `CappyT/go-reddit` and `CappyT/go-jmap`:
+`go-reddit`, `go-jmap` and `go-amazon` are private modules. `GOPRIVATE` makes Go fetch them straight from GitHub, so a local build needs read access to `CappyT/go-reddit`, `CappyT/go-jmap` and `CappyT/go-amazon`:
 
 ```sh
 export GOPRIVATE='github.com/CappyT/*'
@@ -80,20 +96,21 @@ go build ./cmd/reach-mcp
 go test -race ./...
 ```
 
-The image fetches each private module over SSH with a read-only deploy key on that repo. The build secrets are `goreddit_key` and `gojmap_key`:
+The image fetches each private module over SSH with a read-only deploy key on that repo. The build secrets are `goreddit_key`, `gojmap_key` and `goamazon_key`:
 
 ```sh
-docker build --secret id=goreddit_key,src=<key file> --secret id=gojmap_key,src=<key file> -t reach-mcp .
+docker build --secret id=goreddit_key,src=<key file> --secret id=gojmap_key,src=<key file> \
+  --secret id=goamazon_key,src=<key file> -t reach-mcp .
 docker run --rm reach-mcp --help
 ```
 
-GitHub ties an SSH session to the first deploy key that it accepts, so one `ssh -i` command cannot serve two repos. Each private module has its own SSH host alias (`github-goreddit`, `github-gojmap`) with its own `IdentityFile` and `IdentitiesOnly yes`, and its own rewrite, for example `git config url."git@github-gojmap:CappyT/go-jmap".insteadOf "https://github.com/CappyT/go-jmap"`. The Dockerfile and the CI jobs use this setup.
+GitHub ties an SSH session to the first deploy key that it accepts, so one `ssh -i` command cannot serve two repos. Each private module has its own SSH host alias (`github-goreddit`, `github-gojmap`, `github-goamazon`) with its own `IdentityFile` and `IdentitiesOnly yes`, and its own rewrite, for example `git config url."git@github-gojmap:CappyT/go-jmap".insteadOf "https://github.com/CappyT/go-jmap"`. The Dockerfile and the CI jobs use this setup.
 
-CI (`.github/workflows/ci.yaml`) runs `gofmt`, `go vet` and `go test -race` on every push. On a `v*` tag it pushes `ghcr.io/cappyt/reach-mcp:<tag>`. The Actions secrets `GOREDDIT_DEPLOY_KEY` and `GOJMAP_DEPLOY_KEY` hold the private halves of the deploy keys.
+CI (`.github/workflows/ci.yaml`) runs `gofmt`, `go vet` and `go test -race` on every push. On a `v*` tag it pushes `ghcr.io/cappyt/reach-mcp:<tag>`. The Actions secrets `GOREDDIT_DEPLOY_KEY`, `GOJMAP_DEPLOY_KEY` and `GOAMAZON_DEPLOY_KEY` hold the private halves of the deploy keys.
 
 ## Operations
 
-`serve` takes `--config`, `--db`, `--admin-socket`, `--listen` and `--log-level` (`debug`, `info`, `warn` or `error`; default `info`). At `debug` it logs one `reddit call` line per Reddit request and one `mail call` line per mail request. A `mail call` line holds `account`, `op` (the tool name), `ok` and `rate_limited`.
+`serve` takes `--config`, `--db`, `--admin-socket`, `--listen` and `--log-level` (`debug`, `info`, `warn` or `error`; default `info`). At `debug` it logs one `reddit call` line per Reddit request, one `mail call` line per mail request and one `amazon call` line per Amazon tool call. A `mail call` line holds `account`, `op` (the tool name), `ok` and `rate_limited`. An `amazon call` line holds the same fields and `status`: the HTTP code of a failed answer, 200 on success, or 0 for an error without an HTTP answer. `ok` and `status` describe the answer of Amazon, not the tool result: a page that the parser does not recognize logs `ok` and 200, and the tool fails with `upstream:`.
 
 The admin commands talk to the running server over its admin Unix socket. In the cluster, run them in the pod:
 
@@ -108,6 +125,8 @@ kubectl exec -n reach-mcp reach-mcp-0 -- /reach-mcp account list
 A Reddit Account with `dead_since` needs a new import. Take the cookie from a dedicated login: a private browser window, closed without logging out, so the browser and the server never share one rotating cookie.
 
 A mail Account with `dead_since` has an API key that Stalwart rejected. The server then sends no request for that Account until the next restart. `account import` does not apply to mail: it answers 405, because a mail API key comes only from the environment. Rotate the key as below.
+
+An Amazon Account is never dead: it has no credential. `account import` answers 405 for it. After a 429 or 503 that survives the two retries of go-amazon, the Account fails every call with `rate_limited:` for 60 s, then starts a new anonymous session.
 
 To rotate a Client token:
 
