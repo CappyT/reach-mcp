@@ -14,6 +14,7 @@ import (
 	greddit "github.com/CappyT/go-reddit"
 
 	"github.com/CappyT/reach-mcp/internal/config"
+	"github.com/CappyT/reach-mcp/internal/platform/amazon"
 	"github.com/CappyT/reach-mcp/internal/platform/mail"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit"
 	"github.com/CappyT/reach-mcp/internal/server"
@@ -69,6 +70,14 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	if mailAdapter != nil {
 		toolList = append(toolList, mailAdapter.Tools()...)
 		admins["mail"] = mailAdapter
+	}
+	if cfg.Amazon != nil {
+		amazonAdapter, err := amazon.NewAdapter(*cfg.Amazon, cfg.Limits, nil, logger, nil)
+		if err != nil {
+			return err
+		}
+		toolList = append(toolList, amazonAdapter.Tools()...)
+		admins["amazon"] = amazonAdapter
 	}
 	mcpHandler, err := server.NewMCPHandler(cfg.Clients, toolList)
 	if err != nil {

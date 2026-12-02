@@ -63,6 +63,9 @@ func (s *syncBuffer) String() string {
 type serveSetup struct {
 	// mail is the mail section of the config, without a trailing newline.
 	mail string
+	// amazon is the amazon section of the config, written after mail, without
+	// a trailing newline.
+	amazon string
 	// accounts replaces the granted Accounts of the Client claude-code.
 	accounts string
 	toolsets string
@@ -89,7 +92,7 @@ func serveConfig(t *testing.T, dir string, setup serveSetup) string {
 		toolsets = "[read]"
 	}
 	cfg := filepath.Join(dir, "config.yaml")
-	text := setup.mail + `
+	text := setup.mail + "\n" + setup.amazon + `
 clients:
   - name: claude-code
     token_sha256: ` + hex.EncodeToString(sum[:]) + `
