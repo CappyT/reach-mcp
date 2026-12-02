@@ -114,6 +114,45 @@ func TestParseWithoutMail(t *testing.T) {
 	}
 }
 
+const amazonSection = "amazon:\n  accounts:\n    - name: it\n      marketplace: IT\n"
+
+// amazonConfig returns a config with the given amazon section text and one
+// Client that carries clientExtra.
+func amazonConfig(section, clientExtra string) string {
+	return section + "clients:\n  - name: watcher\n    token_sha256: \"" + digestA + "\"\n" + clientExtra
+}
+
+func TestParseValidAmazon(t *testing.T) {
+	c, err := Parse(strings.NewReader(amazonConfig(amazonSection, "    accounts: [reddit/JDoe42, amazon/it]\n    default_accounts: {amazon: it}\n    toolsets: [read]\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []AmazonAccount{{Name: "it", Marketplace: "IT"}}
+	if c.Amazon == nil || !slices.Equal(c.Amazon.Accounts, want) {
+		t.Fatalf("amazon = %+v, want %+v", c.Amazon, want)
+	}
+	if c.Clients[0].Accounts[1] != (AccountRef{"amazon", "it"}) {
+		t.Errorf("accounts = %v", c.Clients[0].Accounts)
+	}
+}
+
+func TestParseWithoutAmazon(t *testing.T) {
+	for name, y := range map[string]string{
+		"no grant":         amazonConfig("", "    accounts: [reddit/JDoe42]\n"),
+		"no client at all": "limits:\n  burst: 5\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, err := Parse(strings.NewReader(y))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.Amazon != nil {
+				t.Errorf("amazon = %+v, want nil", c.Amazon)
+			}
+		})
+	}
+}
+
 func TestParseRedditGrantNeedsNoDefinedAccount(t *testing.T) {
 	y := mailConfig(mailAccount, "    accounts: [reddit/NotImportedYet, mail/agents]\n    default_accounts: {reddit: NotImportedYet}\n")
 	if _, err := Parse(strings.NewReader(y)); err != nil {
@@ -184,6 +223,20 @@ func TestParseRejects(t *testing.T) {
 		"duplicate mail account name":     {mailConfig(mailAccount+mailAccountTwo("agents", "other@example.test", "OTHER_KEY"), ""), `account "agents": duplicate name`},
 		"duplicate mail address":          {mailConfig(mailAccount+mailAccountTwo("other", "AGENTS@example.test", "OTHER_KEY"), ""), `account "other": duplicate address`},
 		"duplicate mail api_key_env":      {mailConfig(mailAccount+mailAccountTwo("other", "other@example.test", "MAIL_API_KEY"), ""), `account "other": duplicate api_key_env`},
+
+		"empty amazon section":           {"amazon: {}\n", "at least one account"},
+		"no amazon accounts":             {"amazon:\n  accounts: []\n", "at least one account"},
+		"bad amazon account name":        {amazonConfig(strings.Replace(amazonSection, "name: it", "name: IT_1", 1), ""), `name "IT_1" does not match`},
+		"empty amazon account name":      {amazonConfig(strings.Replace(amazonSection, "name: it", `name: ""`, 1), ""), "does not match"},
+		"duplicate amazon account name":  {amazonConfig(amazonSection+"    - name: it\n      marketplace: IT\n", ""), `account "it": duplicate name`},
+		"unverified amazon marketplace":  {amazonConfig(strings.Replace(amazonSection, "marketplace: IT", "marketplace: DE", 1), ""), `account "it": marketplace "DE"`},
+		"lowercase amazon marketplace":   {amazonConfig(strings.Replace(amazonSection, "marketplace: IT", "marketplace: it", 1), ""), `account "it": marketplace "it"`},
+		"missing amazon marketplace":     {amazonConfig(strings.Replace(amazonSection, "      marketplace: IT\n", "", 1), ""), `account "it": marketplace ""`},
+		"shared amazon marketplace":      {amazonConfig(amazonSection+"    - name: it2\n      marketplace: IT\n", ""), `account "it2": marketplace "IT" is already used by account "it"`},
+		"unknown amazon key":             {"amazon:\n  host: x\n", "field host not found"},
+		"unknown amazon account key":     {amazonConfig(amazonSection+"      cookie: x\n", ""), "field cookie not found"},
+		"amazon grant of undefined":      {amazonConfig(amazonSection, "    accounts: [amazon/de]\n"), `account amazon/de: the amazon section defines no account "de"`},
+		"amazon grant without a section": {amazonConfig("", "    accounts: [amazon/it]\n"), "account amazon/it: the config has no amazon section"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -35,6 +36,15 @@ func TestREADMEExampleParses(t *testing.T) {
 	}
 	if a := c.Mail.Accounts[0]; a.Name != "agents" || a.Address != "agents@example.test" {
 		t.Errorf("mail Account = %+v, want agents with address agents@example.test", a)
+	}
+	if c.Amazon == nil || len(c.Amazon.Accounts) != 1 {
+		t.Fatalf("amazon = %+v, want one Account", c.Amazon)
+	}
+	if a := c.Amazon.Accounts[0]; a.Name != "it" || a.Marketplace != "IT" {
+		t.Errorf("amazon Account = %+v, want it on marketplace IT", a)
+	}
+	if got := c.Clients[0]; got.Name != "claude-code" || !slices.Contains(got.Accounts, AccountRef{Platform: "amazon", Name: "it"}) {
+		t.Errorf("client %s accounts = %v, want amazon/it", got.Name, got.Accounts)
 	}
 	if c.Limits != DefaultLimits {
 		t.Errorf("limits = %+v, want the defaults %+v", c.Limits, DefaultLimits)
