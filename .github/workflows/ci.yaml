@@ -21,16 +21,19 @@ jobs:
         env:
           GOREDDIT_DEPLOY_KEY: ${{ secrets.GOREDDIT_DEPLOY_KEY }}
           GOJMAP_DEPLOY_KEY: ${{ secrets.GOJMAP_DEPLOY_KEY }}
+          GOAMAZON_DEPLOY_KEY: ${{ secrets.GOAMAZON_DEPLOY_KEY }}
         run: |
           install -m 0700 -d ~/.ssh
           printf '%s\n' "$GOREDDIT_DEPLOY_KEY" > ~/.ssh/goreddit_key
           printf '%s\n' "$GOJMAP_DEPLOY_KEY" > ~/.ssh/gojmap_key
-          chmod 0600 ~/.ssh/goreddit_key ~/.ssh/gojmap_key
+          printf '%s\n' "$GOAMAZON_DEPLOY_KEY" > ~/.ssh/goamazon_key
+          chmod 0600 ~/.ssh/goreddit_key ~/.ssh/gojmap_key ~/.ssh/goamazon_key
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
           # one host alias per repo: GitHub binds a session to the first deploy key it accepts
-          printf 'Host github-goreddit github-gojmap\n  HostName github.com\n  User git\n  IdentitiesOnly yes\n  HostKeyAlias github.com\nHost github-goreddit\n  IdentityFile ~/.ssh/goreddit_key\nHost github-gojmap\n  IdentityFile ~/.ssh/gojmap_key\n' > ~/.ssh/config
+          printf 'Host github-goreddit github-gojmap github-goamazon\n  HostName github.com\n  User git\n  IdentitiesOnly yes\n  HostKeyAlias github.com\nHost github-goreddit\n  IdentityFile ~/.ssh/goreddit_key\nHost github-gojmap\n  IdentityFile ~/.ssh/gojmap_key\nHost github-goamazon\n  IdentityFile ~/.ssh/goamazon_key\n' > ~/.ssh/config
           git config --global url."git@github-goreddit:CappyT/go-reddit".insteadOf "https://github.com/CappyT/go-reddit"
           git config --global url."git@github-gojmap:CappyT/go-jmap".insteadOf "https://github.com/CappyT/go-jmap"
+          git config --global url."git@github-goamazon:CappyT/go-amazon".insteadOf "https://github.com/CappyT/go-amazon"
           echo "GOPRIVATE=github.com/CappyT/*" >> "$GITHUB_ENV"
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
@@ -56,6 +59,7 @@ jobs:
         env:
           GOREDDIT_DEPLOY_KEY: ${{ secrets.GOREDDIT_DEPLOY_KEY }}
           GOJMAP_DEPLOY_KEY: ${{ secrets.GOJMAP_DEPLOY_KEY }}
+          GOAMAZON_DEPLOY_KEY: ${{ secrets.GOAMAZON_DEPLOY_KEY }}
         with:
           context: .
           push: true
@@ -63,3 +67,4 @@ jobs:
           secret-envs: |
             goreddit_key=GOREDDIT_DEPLOY_KEY
             gojmap_key=GOJMAP_DEPLOY_KEY
+            goamazon_key=GOAMAZON_DEPLOY_KEY
