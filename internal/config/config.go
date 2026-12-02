@@ -24,7 +24,9 @@ var KnownToolsets = []string{"read", "addresses"}
 
 type Config struct {
 	// Mail is nil when the config has no mail section.
-	Mail    *Mail    `yaml:"mail"`
+	Mail *Mail `yaml:"mail"`
+	// Amazon is nil when the config has no amazon section.
+	Amazon  *Amazon  `yaml:"amazon"`
 	Clients []Client `yaml:"clients"`
 	Limits  Limits   `yaml:"limits"`
 }
@@ -45,6 +47,22 @@ type MailAccount struct {
 	APIKeyEnv   string `yaml:"api_key_env"`
 	MaskedQuota int    `yaml:"masked_quota"`
 }
+
+// Amazon configures the Amazon Platform: one anonymous storefront per Account.
+type Amazon struct {
+	Accounts []AmazonAccount `yaml:"accounts"`
+}
+
+// AmazonAccount is one anonymous storefront. Marketplace is a designator from
+// AmazonMarketplaces.
+type AmazonAccount struct {
+	Name        string `yaml:"name"`
+	Marketplace string `yaml:"marketplace"`
+}
+
+// AmazonMarketplaces lists the storefronts that go-amazon parses cleanly and
+// that a live check passed.
+var AmazonMarketplaces = []string{"IT"}
 
 type Client struct {
 	Name        string       `yaml:"name"`
@@ -101,7 +119,7 @@ var DefaultLimits = Limits{
 const maxMaskedQuota = 10000
 
 // knownPlatforms lists the Platforms this build has an adapter for.
-var knownPlatforms = map[string]bool{"reddit": true, "mail": true}
+var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true}
 
 var (
 	clientName = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -136,6 +154,11 @@ func (c *Config) validate() error {
 			return fmt.Errorf("mail: %w", err)
 		}
 	}
+	if c.Amazon != nil {
+		if err := c.Amazon.validate(); err != nil {
+			return fmt.Errorf("amazon: %w", err)
+		}
+	}
 	names := map[string]bool{}
 	digests := map[string]string{}
 	for i, cl := range c.Clients {
@@ -157,27 +180,62 @@ func (c *Config) validate() error {
 		if err := cl.validate(); err != nil {
 			return fmt.Errorf("client %q: %w", cl.Name, err)
 		}
-		if err := c.checkMailGrants(cl); err != nil {
+		if err := c.checkConfiguredGrants(cl); err != nil {
 			return fmt.Errorf("client %q: %w", cl.Name, err)
 		}
 	}
 	return c.Limits.applyDefaults()
 }
 
-// checkMailGrants refuses a grant on a mail Account that the config does not
-// define. Reddit Accounts are imported later, so their grants have no such
-// check.
-func (c *Config) checkMailGrants(cl Client) error {
+// checkConfiguredGrants refuses a grant on a mail or amazon Account that the
+// config does not define. Reddit Accounts are imported later, so their grants
+// have no such check.
+func (c *Config) checkConfiguredGrants(cl Client) error {
 	for _, a := range cl.Accounts {
-		if a.Platform != "mail" {
+		var names []string
+		switch {
+		case a.Platform == "mail" && c.Mail != nil:
+			for _, m := range c.Mail.Accounts {
+				names = append(names, m.Name)
+			}
+		case a.Platform == "amazon" && c.Amazon != nil:
+			for _, m := range c.Amazon.Accounts {
+				names = append(names, m.Name)
+			}
+		case a.Platform == "mail" || a.Platform == "amazon":
+			return fmt.Errorf("account %s: the config has no %s section", a, a.Platform)
+		default:
 			continue
 		}
-		if c.Mail == nil {
-			return fmt.Errorf("account %s: the config has no mail section", a)
+		if !slices.Contains(names, a.Name) {
+			return fmt.Errorf("account %s: the %s section defines no account %q", a, a.Platform, a.Name)
 		}
-		if !slices.ContainsFunc(c.Mail.Accounts, func(m MailAccount) bool { return m.Name == a.Name }) {
-			return fmt.Errorf("account %s: the mail section defines no account %q", a, a.Name)
+	}
+	return nil
+}
+
+func (a Amazon) validate() error {
+	if len(a.Accounts) == 0 {
+		return errors.New("accounts: at least one account is required")
+	}
+	names := map[string]bool{}
+	marketplaces := map[string]string{}
+	for i, ac := range a.Accounts {
+		if !clientName.MatchString(ac.Name) {
+			return fmt.Errorf("accounts[%d]: name %q does not match [a-z0-9-]+", i, ac.Name)
 		}
+		if names[ac.Name] {
+			return fmt.Errorf("account %q: duplicate name", ac.Name)
+		}
+		names[ac.Name] = true
+		if !slices.Contains(AmazonMarketplaces, ac.Marketplace) {
+			return fmt.Errorf("account %q: marketplace %q is not a verified storefront (verified: %s)", ac.Name, ac.Marketplace, strings.Join(AmazonMarketplaces, ", "))
+		}
+		// Two anonymous Accounts on one storefront double the traffic from one IP.
+		if other, ok := marketplaces[ac.Marketplace]; ok {
+			return fmt.Errorf("account %q: marketplace %q is already used by account %q", ac.Name, ac.Marketplace, other)
+		}
+		marketplaces[ac.Marketplace] = ac.Name
 	}
 	return nil
 }
