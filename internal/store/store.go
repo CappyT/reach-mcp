@@ -13,6 +13,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -24,6 +25,11 @@ var migrations embed.FS
 // DB is the server database. It is safe for concurrent use.
 type DB struct {
 	db *sql.DB
+
+	// sharedPath is empty unless OpenShared opened the database.
+	sharedPath string
+	mu         sync.Mutex
+	locks      map[string]*sql.DB
 }
 
 // Open opens the database at path, creating the file with mode 0600 when it
@@ -45,8 +51,9 @@ func Open(ctx context.Context, path string) (*DB, error) {
 			return nil, fmt.Errorf("store: chmod %s: %w", p, err)
 		}
 	}
-	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
-	sqldb, err := sql.Open("sqlite", dsn)
+	// Two processes can start on a new file at once: an immediate transaction
+	// makes the second one wait before it reads the schema version.
+	sqldb, err := sql.Open("sqlite", fileURI(path)+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate")
 	if err != nil {
 		return nil, fmt.Errorf("store: open %s: %w", path, err)
 	}
@@ -58,8 +65,24 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	return d, nil
 }
 
+// fileURI returns path as a SQLite URI filename without parameters.
+func fileURI(path string) string {
+	return "file:" + strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(path)
+}
+
 // Close closes the database.
-func (d *DB) Close() error { return d.db.Close() }
+func (d *DB) Close() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var err error
+	if d.db != nil {
+		err = d.db.Close()
+	}
+	for _, l := range d.locks {
+		err = errors.Join(err, l.Close())
+	}
+	return err
+}
 
 // Ping checks that the database answers.
 func (d *DB) Ping(ctx context.Context) error { return d.db.PingContext(ctx) }
@@ -100,6 +123,13 @@ func (d *DB) apply(ctx context.Context, version int, body string) error {
 		return err
 	}
 	defer tx.Rollback()
+	var current int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&current); err != nil {
+		return err
+	}
+	if version <= current {
+		return nil // another process applied it since migrate read the version
+	}
 	if _, err := tx.ExecContext(ctx, body); err != nil {
 		return err
 	}
