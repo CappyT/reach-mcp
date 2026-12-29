@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-// Codes of the error convention in design.md ("Errors and results"). A failed
+// Codes of the failed tool calls. A failed
 // tool call returns one text line that starts with one of them.
 const (
 	CodeOutsideGrant    = "outside_grant"

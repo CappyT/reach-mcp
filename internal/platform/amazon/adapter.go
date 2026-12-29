@@ -196,7 +196,7 @@ func (ac *account) dropSession() {
 	ac.mu.Unlock()
 }
 
-// logCall writes the debug line of one call, for the tuning week to count
+// logCall writes the debug line of one call, to count
 // requests per window. It holds no query and no product data. status is the
 // HTTP code of a status error, 200 on success and 0 for any other error.
 func (c *call) logCall(ctx context.Context, err error) {
@@ -218,7 +218,7 @@ func (c *call) logCall(ctx context.Context, err error) {
 		slog.Bool("rate_limited", held || isBlocked(err)))
 }
 
-// mapError holds the Amazon branches of the error table in design.md. It
+// mapError gives the Amazon errors their code of the tools package. It
 // returns nil for an error it does not know. A 429 or 503 never reaches it:
 // the throttle turns it into a hold first.
 func (a *Adapter) mapError(_ context.Context, _ string, err error) error {

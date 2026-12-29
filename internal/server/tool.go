@@ -71,8 +71,8 @@ func AddTool[In AccountArg, Out any](spec ToolSpec, deadline time.Duration,
 	}
 }
 
-// ToolError gives the error of a tool call its code, as design.md ("Errors
-// and results") defines. The text never holds a response body. The order is:
+// ToolError gives the error of a tool call its code. The text
+// never holds a response body. The order is:
 // errors that already carry a code, then mapErr, which returns nil for an
 // error it does not know (a nil mapErr knows none), then the budget wait and the call deadline, then an
 // upstream error with a warning log line.

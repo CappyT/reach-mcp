@@ -123,7 +123,7 @@ CI (`.github/workflows/ci.yaml`) runs `gofmt`, `go vet` and `go test -race` on e
 
 `serve` takes `--config`, `--db`, `--admin-socket`, `--listen` and `--log-level` (`debug`, `info`, `warn` or `error`; default `info`). At `debug` it logs one `reddit call` line per Reddit request, one `linkedin call` line per go-linkedin call, one `instagram call` line per go-instagram call, one `mail call` line per mail request and one `amazon call` line per Amazon tool call. A `linkedin call` line holds `account`, `op` (the go-linkedin function), `ok`, `status` and `rate_limited`. Its `status` is the HTTP code of a refusal, or 0. An `instagram call` line holds the same fields, and its `op` is the go-instagram function. A `mail call` line holds `account`, `op` (the tool name), `ok` and `rate_limited`. An `amazon call` line holds the same fields and `status`: the HTTP code of a failed answer, 200 on success, or 0 for an error without an HTTP answer. `ok` and `status` describe the answer of Amazon, not the tool result: a page that the parser does not recognize logs `ok` and 200, and the tool fails with `upstream:`.
 
-The admin commands talk to the running server over its admin Unix socket. In the cluster, run them in the pod:
+The admin commands talk to the running server over its admin Unix socket. The examples run them in the pod of a StatefulSet `reach-mcp` in the namespace `reach-mcp`:
 
 ```sh
 # Import a Reddit Account from a reddit_session cookie (stdin, or --cookie-file).
@@ -159,11 +159,11 @@ An Amazon Account is never dead: it has no credential. `account import` answers 
 To rotate a Client token:
 
 1. Make a new token, for example `openssl rand -base64 32 | tr -d '\n' > token`.
-2. Put its digest, `reach-mcp token hash < token`, in the Client's `token_sha256` in the ConfigMap. Reloader restarts the pod, and the old token stops working.
-3. Put the new token in the Client's settings and in the secret store.
+2. Put its digest, `reach-mcp token hash < token`, in the Client's `token_sha256` in the config, and restart the server. The old token stops working.
+3. Put the new token in the Client's settings.
 
 To rotate a mail API key:
 
 1. In the Stalwart WebUI, make a new API key for the mailbox of the Account, with only the permissions the mail tools use: `authenticate`, `jmapMailboxGet`, `jmapEmailGet`, `jmapEmailQuery`, `sysMaskedEmailGet`, `sysMaskedEmailCreate` and `sysMaskedEmailUpdate`. The key must not send mail.
-2. Put the new key in the secret store (`/reach-mcp/MAIL_API_KEY`). The ExternalSecret updates the Secret that `api_key_env` reads, and Reloader restarts the pod. The `dead_since` mark ends with the restart.
+2. Put the new key in the environment variable that `api_key_env` names, and restart the server. The `dead_since` mark ends with the restart.
 3. Check that `reach-mcp account list` shows the mail Account without `dead_since`, then revoke the old key in the WebUI.

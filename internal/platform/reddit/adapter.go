@@ -113,7 +113,7 @@ func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, g
 }
 
 // logCall writes one debug line per request that an operation sent, for the
-// tuning week to count requests per window. Logged-in gql-fed answers carry
+// count requests per window. Logged-in gql-fed answers carry
 // no x-ratelimit-* headers (measured 2026-11-11), so the budget fields appear
 // only when a response had them.
 func (a *Adapter) logCall(ctx context.Context, c *call, op string, err error) {
