@@ -211,6 +211,13 @@ func (a *Adapter) hydrate(ctx context.Context, c *call, ids []string) (map[strin
 	return full, nil
 }
 
+// hiddenPost reports whether a call without include_nsfw leaves out the
+// content under post id: the post is NSFW, or hydrate did not return it.
+func hiddenPost(full map[string]Post, id string) bool {
+	p, ok := full[id]
+	return !ok || p.NSFW
+}
+
 // fromSummary builds the item of a post that hydration did not return, with
 // the fields the feed card carries. The card has no permalink, so it is built
 // from the subreddit and the id, as Reddit writes it.

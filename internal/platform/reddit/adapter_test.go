@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,6 +161,27 @@ func (h *adapterHarness) toolError(t *testing.T, name string, args map[string]an
 		t.Fatalf("%s = %q (IsError %v), want an error with code %s", name, text, isErr, code)
 	}
 	return text
+}
+
+// wantUntrusted fails the test unless the result of the tool name carries the
+// untrusted mark and its description ends with the note.
+func (h *adapterHarness) wantUntrusted(t *testing.T, name string, args map[string]any) {
+	t.Helper()
+	var out struct {
+		Untrusted bool `json:"untrusted"`
+	}
+	h.result(t, name, args, &out)
+	if !out.Untrusted {
+		t.Errorf("the result of %s lacks untrusted: true", name)
+	}
+	res, err := h.cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == name })
+	if i < 0 || !strings.HasSuffix(res.Tools[i].Description, untrustedNote) {
+		t.Errorf("the description of %s does not end with the note", name)
+	}
 }
 
 func (h *adapterHarness) call(t *testing.T, args map[string]any) (string, bool) {

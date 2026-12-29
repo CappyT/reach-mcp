@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/CappyT/go-reddit/comments"
 	"github.com/CappyT/go-reddit/gql"
@@ -138,4 +139,28 @@ func (a *Adapter) commentsTool() server.Tool {
 			})
 			return out, err
 		})
+}
+
+// liveComments fetches the comments of ids, keyed by id. Ids the server does
+// not return, and deleted comments, are absent.
+func liveComments(ctx context.Context, c *call, ids []string) (map[string]model.Comment, error) {
+	full := make(map[string]model.Comment, len(ids))
+	if len(ids) == 0 {
+		return full, nil
+	}
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	var got []model.Comment
+	err := c.do(ctx, "LiveCommentsByIds", func(ctx context.Context, gc *gql.Client) (err error) {
+		got, err = comments.ByIDs(ctx, gc, ids...)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, cm := range got {
+		if cm.IsAvailable() {
+			full[cm.ID] = cm
+		}
+	}
+	return full, nil
 }

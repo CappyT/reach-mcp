@@ -1,0 +1,39 @@
+{
+ "data": {
+  "postsInfoByIds": [
+   {
+    "__typename": "SubredditPost",
+    "id": "t3_a1",
+    "postTitle": "First post",
+    "permalink": "/r/golang/comments/a1/",
+    "isNsfw": false,
+    "subreddit": {
+     "name": "golang"
+    }
+   },
+   {
+    "__typename": "SubredditPost",
+    "id": "t3_b1",
+    "postTitle": "Second post",
+    "permalink": "/r/rust/comments/b1/",
+    "isNsfw": false,
+    "subreddit": {
+     "name": "rust"
+    }
+   },
+   {
+    "__typename": "DeletedSubredditPost"
+   },
+   {
+    "__typename": "SubredditPost",
+    "id": "t3_x1",
+    "postTitle": "Adult post",
+    "permalink": "/r/adultplace/comments/x1/",
+    "isNsfw": true,
+    "subreddit": {
+     "name": "adultplace"
+    }
+   }
+  ]
+ }
+}
