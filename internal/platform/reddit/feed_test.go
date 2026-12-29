@@ -1,6 +1,7 @@
 package reddit
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -233,5 +234,32 @@ func TestFeedSchemaLimitsTheEnums(t *testing.T) {
 		if text, isErr := h.callTool(t, feedTool, args); !isErr || !strings.Contains(text, "validating") {
 			t.Errorf("%v = %q (IsError %v), want a schema refusal", args, text, isErr)
 		}
+	}
+}
+
+func TestHydrateSendsEachIDOnceAndDropsAnUnavailablePost(t *testing.T) {
+	h := newFeedHarness(t)
+	h.fake.SetOperation(hydrateOp, reddittest.Response{Body: `{"data":{"postsInfoByIds":[
+		{"__typename":"SubredditPost","id":"t3_a1","postTitle":"First post"},
+		{"__typename":"DeletedSubredditPost","id":"t3_a2"}]}}`})
+	c := &call{a: h.a, account: "JDoe42"}
+
+	full, err := h.a.hydrate(t.Context(), c, []string{"t3_a2", "t3_a1", "t3_a2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(full) != 1 || full["t3_a1"].Title != "First post" {
+		t.Errorf("posts = %+v, want t3_a1 only", full)
+	}
+	var vars struct{ IDs []string }
+	if err := json.Unmarshal(h.fake.LastVariables(hydrateOp), &vars); err != nil || strings.Join(vars.IDs, ",") != "t3_a1,t3_a2" {
+		t.Errorf("ids = %v (%v), want each id once", vars.IDs, err)
+	}
+
+	if full, err := h.a.hydrate(t.Context(), c, nil); err != nil || len(full) != 0 {
+		t.Errorf("hydrate of no id = %v, %v", full, err)
+	}
+	if got := h.fake.Calls(hydrateOp); got != 1 {
+		t.Errorf("hydration calls = %d, want 1", got)
 	}
 }
