@@ -49,6 +49,16 @@ limits:
 	}
 }
 
+func TestParseValidInstagramGrant(t *testing.T) {
+	c, err := Parse(strings.NewReader("clients:\n  - name: watcher\n    token_sha256: \"" + digestA + "\"\n    accounts: [instagram/brand]\n    toolsets: [read]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (AccountRef{"instagram", "brand"}); c.Clients[0].Accounts[0] != want {
+		t.Errorf("accounts[0] = %v, want %v", c.Clients[0].Accounts[0], want)
+	}
+}
+
 func TestParseValidLinkedInGrant(t *testing.T) {
 	c, err := Parse(strings.NewReader("clients:\n  - name: watcher\n    token_sha256: \"" + digestA + "\"\n    accounts: [linkedin/jane-doe]\n    toolsets: [read]\n"))
 	if err != nil {

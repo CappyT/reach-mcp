@@ -119,7 +119,7 @@ var DefaultLimits = Limits{
 const maxMaskedQuota = 10000
 
 // knownPlatforms lists the Platforms this build has an adapter for.
-var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true, "linkedin": true}
+var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true, "linkedin": true, "instagram": true}
 
 var (
 	label     = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -192,8 +192,8 @@ func (c *Config) validate() error {
 }
 
 // checkConfiguredGrants refuses a grant on a mail or amazon Account that the
-// config does not define. Reddit and LinkedIn Accounts are imported later, so
-// their grants have no such check.
+// config does not define. The Accounts of the other Platforms are imported
+// later, so their grants have no such check.
 func (c *Config) checkConfiguredGrants(cl Client) error {
 	for _, a := range cl.Accounts {
 		var names []string

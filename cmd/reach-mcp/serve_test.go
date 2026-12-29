@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	goinstagram "github.com/CappyT/go-instagram"
 	golinkedin "github.com/CappyT/go-linkedin"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit/reddittest"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -81,6 +82,8 @@ type serveSetup struct {
 	logLevel slog.Level
 	// linkedin answers the requests to LinkedIn.
 	linkedin http.RoundTripper
+	// instagram answers the requests to Instagram.
+	instagram http.RoundTripper
 }
 
 // startServe runs serve on a free port with the fake Reddit and one Client,
@@ -131,11 +134,12 @@ func startServeWith(t *testing.T, setup serveSetup) *serveHarness {
 	o := serveOptions{Config: cfg, DB: filepath.Join(dir, "reach.db"), AdminSocket: h.socket, Listen: "127.0.0.1:0", LogLevel: setup.logLevel}
 	go func() {
 		h.done <- runServe(ctx, o, serveDeps{
-			logOut:       h.logs,
-			redditOpts:   h.fake.Options(),
-			linkedinOpts: []golinkedin.Option{golinkedin.WithHTTPClient(&http.Client{Transport: setup.linkedin})},
-			getenv:       setup.getenv,
-			ready:        func(addr string) { ready <- addr },
+			logOut:        h.logs,
+			redditOpts:    h.fake.Options(),
+			linkedinOpts:  []golinkedin.Option{golinkedin.WithHTTPClient(&http.Client{Transport: setup.linkedin})},
+			instagramOpts: []goinstagram.Option{goinstagram.WithHTTPClient(&http.Client{Transport: setup.instagram})},
+			getenv:        setup.getenv,
+			ready:         func(addr string) { ready <- addr },
 		})
 	}()
 	select {
