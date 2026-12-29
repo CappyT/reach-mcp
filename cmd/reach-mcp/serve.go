@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"os"
-	"syscall"
 	"time"
 
 	goinstagram "github.com/CappyT/go-instagram"
@@ -45,7 +44,7 @@ type serveDeps struct {
 func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	// Before anything opens a file: the database, its -wal and -shm, and the
 	// admin socket are owner-only.
-	syscall.Umask(0o077)
+	ownerOnlyFiles()
 
 	redactor := server.NewRedactor()
 	logger := slog.New(redactor.Handler(slog.NewJSONHandler(deps.logOut, &slog.HandlerOptions{Level: o.LogLevel})))
