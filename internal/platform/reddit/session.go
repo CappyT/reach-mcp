@@ -9,8 +9,6 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/CappyT/go-reddit"
 	"github.com/CappyT/go-reddit/auth"
@@ -18,6 +16,7 @@ import (
 	rstore "github.com/CappyT/go-reddit/store"
 	"github.com/CappyT/go-reddit/transport"
 
+	"github.com/CappyT/reach-mcp/internal/session"
 	"github.com/CappyT/reach-mcp/internal/store"
 	"github.com/CappyT/reach-mcp/internal/tools"
 )
@@ -39,17 +38,10 @@ type CodeError = tools.Error
 // for Accounts whose session Reddit rejected.
 type Sessions struct {
 	client *reddit.Client
-	db     *store.DB
 	state  *store.PlatformState[rstore.State]
+	status *session.Status
 	logger *slog.Logger
 	secret func(...string)
-	now    func() time.Time
-
-	mu sync.Mutex
-	// imports counts good imports per Account. A call that began before the
-	// latest import used the replaced cookie, so its rejection proves nothing
-	// about the new one.
-	imports map[string]uint64
 }
 
 // NewSessions builds the go-reddit client on the platform_state row of db.
@@ -58,12 +50,10 @@ type Sessions struct {
 // store and the logger.
 func NewSessions(db *store.DB, logger *slog.Logger, secret func(...string), opts ...reddit.Option) (*Sessions, error) {
 	s := &Sessions{
-		db:      db,
-		state:   store.NewPlatformState[rstore.State](db, platform),
-		logger:  logger,
-		secret:  secret,
-		now:     time.Now,
-		imports: make(map[string]uint64),
+		state:  store.NewPlatformState[rstore.State](db, platform),
+		status: session.New(db, platform, logger),
+		logger: logger,
+		secret: secret,
 	}
 	// Reddit sends machine translations in place of the original text unless the
 	// app turns them off.
@@ -98,11 +88,9 @@ func (s *Sessions) Session(ctx context.Context, account string) (*reddit.Session
 // Ready fails with needs_import when account is dead or not imported. It sends
 // nothing to Reddit and takes no throttle budget.
 func (s *Sessions) Ready(ctx context.Context, account string) error {
-	since, err := s.db.DeadSince(ctx, platform, account)
+	since, err := s.status.DeadSince(ctx, account)
 	if err != nil {
-		s.logger.LogAttrs(ctx, slog.LevelError, "reddit dead flag lookup failed",
-			slog.String("account", account), slog.String("error", err.Error()))
-		return &CodeError{Code: CodeInternal, Msg: "account state not readable", Err: err}
+		return err
 	}
 	if !since.IsZero() {
 		return needsImport(account, nil)
@@ -115,17 +103,7 @@ func (s *Sessions) Ready(ctx context.Context, account string) error {
 
 // Generation returns the import count of account. A caller takes it before a
 // call and passes it to Check.
-func (s *Sessions) Generation(account string) uint64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.imports[account]
-}
-
-func (s *Sessions) imported(account string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.imports[account]++
-}
+func (s *Sessions) Generation(account string) uint64 { return s.status.Generation(account) }
 
 // Check classifies the error of a call made for account, which began at
 // import generation gen. A rejected session marks the Account dead and becomes
@@ -140,12 +118,16 @@ func (s *Sessions) Check(ctx context.Context, account string, gen uint64, err er
 		return err
 	}
 	reason := deadReason(err)
-	if reason != "" && s.Generation(account) != gen {
-		s.logger.LogAttrs(ctx, slog.LevelWarn, "reddit call rejected after a newer import",
-			slog.String("account", account), slog.String("reason", reason))
-		return &CodeError{Code: CodeUpstream, Msg: "reddit session replaced during the call; retry", Err: err}
-	}
 	apiErr, isAPI := errors.AsType[*auth.APIError](err)
+	if reason != "" {
+		status := 0
+		if isAPI {
+			status = apiErr.Status
+		}
+		if s.status.Reject(ctx, account, gen, reason, slog.Int("status", status)) {
+			return &CodeError{Code: CodeUpstream, Msg: "reddit session replaced during the call; retry", Err: err}
+		}
+	}
 	if isAPI {
 		level := slog.LevelWarn
 		if reason != "" {
@@ -156,19 +138,6 @@ func (s *Sessions) Check(ctx context.Context, account string, gen uint64, err er
 	}
 	switch {
 	case reason != "":
-		changed, markErr := s.db.MarkDead(ctx, platform, account, reason, s.now())
-		if markErr != nil {
-			s.logger.LogAttrs(ctx, slog.LevelError, "reddit dead flag not saved",
-				slog.String("account", account), slog.String("error", markErr.Error()))
-		}
-		if changed {
-			status := 0
-			if isAPI {
-				status = apiErr.Status
-			}
-			s.logger.LogAttrs(ctx, slog.LevelError, "reddit account needs a new cookie import",
-				slog.String("account", account), slog.Int("status", status), slog.String("reason", reason))
-		}
 		return needsImport(account, err)
 	case errors.Is(err, store.ErrNotSaved):
 		s.logger.LogAttrs(ctx, slog.LevelError, "reddit session state not saved",
