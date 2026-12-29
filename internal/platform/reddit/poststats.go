@@ -106,7 +106,7 @@ func newPostStats(id string, cs *awards.CreatorStats, trends bool) PostStats {
 		LinkCopies:    statTotal(s.ShareCopyCountTotals),
 		SubredditRank: newRank(s.SubredditPostRank),
 		ProfileRank:   newRank(s.ProfilePostRank),
-		Countries:     []CountryShare{},
+		Countries:     countryShares(s.ViewsByGeo),
 	}
 	if p := cs.Post; p != nil {
 		out.Title = p.Title
@@ -117,9 +117,6 @@ func newPostStats(id string, cs *awards.CreatorStats, trends bool) PostStats {
 		out.NumComments = p.CommentCount.Int64()
 	}
 	if g := s.ViewsByGeo; g != nil {
-		for _, d := range g.Data {
-			out.Countries = append(out.Countries, CountryShare{Country: d.CountryCode, Percent: percent(d.Percent)})
-		}
 		out.OtherPercent = percent(g.OtherPercent)
 	}
 	if trends {
@@ -130,6 +127,17 @@ func newPostStats(id string, cs *awards.CreatorStats, trends bool) PostStats {
 			Comments:      trendPoints(s.CommentCountTrends),
 			Shares:        trendPoints(s.ShareCountTrends),
 		}
+	}
+	return out
+}
+
+func countryShares(g *model.GeoSplit) []CountryShare {
+	out := []CountryShare{}
+	if g == nil {
+		return out
+	}
+	for _, d := range g.Data {
+		out = append(out, CountryShare{Country: d.CountryCode, Percent: percent(d.Percent)})
 	}
 	return out
 }
