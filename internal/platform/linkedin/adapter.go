@@ -159,3 +159,16 @@ func (p pageToken) next(o *model.PageOptions) string {
 	p.Start, p.Token = o.Start, o.Token
 	return tools.EncodePageToken(p)
 }
+
+// Tools returns every LinkedIn tool of this build.
+func (a *Adapter) Tools() []server.Tool {
+	return []server.Tool{
+		a.feedTool(),
+		a.postTool(),
+		a.commentsTool(),
+		a.profileTool(),
+		a.memberPostsTool(),
+		a.searchTool(),
+		a.notificationsTool(),
+	}
+}

@@ -4,19 +4,23 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	golinkedin "github.com/CappyT/go-linkedin"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/CappyT/reach-mcp/internal/access"
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/store"
@@ -25,6 +29,8 @@ import (
 const (
 	testAccount = "main"
 	testCookie  = "fake-li-at-value"
+	// otherAccount is granted, and stored only when a test imports it.
+	otherAccount = "other"
 	// ownID is the member of testdata/me.json.
 	ownID = "ACoAAFAKE000000000000000000000000000001"
 )
@@ -180,6 +186,7 @@ type harness struct {
 	logs  *bytes.Buffer
 	s     *Sessions
 	a     *Adapter
+	cs    *mcp.ClientSession
 }
 
 func newHarness(t *testing.T) *harness {
@@ -208,7 +215,96 @@ func newHarnessWith(t *testing.T, limits config.Limits) *harness {
 	}
 	h.a = NewAdapter(h.s, limits, logger)
 	h.fake.on(qMe, fixture(t, "me.json"))
+	h.serve(t)
 	return h
+}
+
+// serve connects a Client that is granted read on testAccount and otherAccount.
+func (h *harness) serve(t *testing.T) {
+	t.Helper()
+	grant := access.NewGrant(config.Client{
+		Name:            "claude-code",
+		Toolsets:        []string{"read"},
+		Accounts:        []config.AccountRef{{Platform: platform, Name: testAccount}, {Platform: platform, Name: otherAccount}},
+		DefaultAccounts: map[string]string{platform: testAccount},
+	})
+	s := mcp.NewServer(&mcp.Implementation{Name: "reach-mcp"}, nil)
+	for _, tool := range h.a.Tools() {
+		tool.Add(s, grant)
+	}
+	ct, st := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(t.Context(), st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	h.cs, err = mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { h.cs.Close() })
+}
+
+// callTool runs the tool name and returns its text and whether it failed.
+func (h *harness) callTool(t *testing.T, name string, args map[string]any) (string, bool) {
+	t.Helper()
+	res, err := h.cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("CallTool %s: %v", name, err)
+	}
+	return res.Content[0].(*mcp.TextContent).Text, res.IsError
+}
+
+// result runs the tool name, fails the test on a tool error, and decodes the
+// result into out.
+func (h *harness) result(t *testing.T, name string, args map[string]any, out any) {
+	t.Helper()
+	text, isErr := h.callTool(t, name, args)
+	if isErr {
+		t.Fatalf("%s failed: %s", name, text)
+	}
+	if err := json.Unmarshal([]byte(text), out); err != nil {
+		t.Fatalf("%s result %q: %v", name, text, err)
+	}
+}
+
+// wantJSON fails the test unless the result of the tool name is want.
+func (h *harness) wantJSON(t *testing.T, name string, args map[string]any, want string) {
+	t.Helper()
+	var got, wanted any
+	h.result(t, name, args, &got)
+	if err := json.Unmarshal([]byte(want), &wanted); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, wanted) {
+		text, _ := json.MarshalIndent(got, "", "  ")
+		t.Errorf("%s = %s\nwant %s", name, text, want)
+	}
+}
+
+// toolError runs the tool name and fails the test unless its error starts with
+// prefix.
+func (h *harness) toolError(t *testing.T, name string, args map[string]any, prefix string) {
+	t.Helper()
+	text, isErr := h.callTool(t, name, args)
+	if !isErr || !strings.HasPrefix(text, prefix) {
+		t.Errorf("%s = %q (IsError %v), want an error %q", name, text, isErr, prefix)
+	}
+}
+
+// refusedUnsent fails the test unless the tool name refuses args with
+// invalid_argument and sends nothing.
+func (h *harness) refusedUnsent(t *testing.T, name string, args map[string]any) {
+	t.Helper()
+	if n := h.sentBy(func() { h.toolError(t, name, args, "invalid_argument: ") }); n != 0 {
+		t.Errorf("a refused %s sent %d requests", name, n)
+	}
+}
+
+// lastSent returns the newest request.
+func (h *harness) lastSent() request {
+	sent := h.fake.sent()
+	return sent[len(sent)-1]
 }
 
 // imported stores testAccount and gives its throttle bucket back the token.

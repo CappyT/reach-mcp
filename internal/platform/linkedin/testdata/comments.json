@@ -1,0 +1,264 @@
+{
+ "data": {
+  "socialDashCommentsBySocialDetail": {
+   "metadata": {
+    "paginationToken": "token-1"
+   },
+   "paging": {
+    "count": 5,
+    "start": 0,
+    "total": 12
+   },
+   "elements": [
+    {
+     "pinned": false,
+     "createdAt": 1767000000000,
+     "entityUrn": "urn:li:fsd_comment:(6000000000000001,urn:li:activity:7001000000000000000)",
+     "edited": false,
+     "socialDetail": {
+      "comments": {
+       "metadata": {
+        "socialActivityCounts": {
+         "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:comment:(activity:7001000000000000000,6000000000000001)"
+        }
+       },
+       "paging": {
+        "count": 1,
+        "start": 0,
+        "total": 13
+       },
+       "elements": [
+        {
+         "pinned": false,
+         "createdAt": 1767000000000,
+         "entityUrn": "urn:li:fsd_comment:(6000000000000002,urn:li:activity:7001000000000000000)",
+         "edited": false,
+         "socialDetail": {
+          "totalSocialActivityCounts": {
+           "numLikes": 14,
+           "liked": false,
+           "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000002)",
+           "numComments": 15,
+           "reactionTypeCounts": [
+            {
+             "reactionType": "LIKE",
+             "count": 16
+            },
+            {
+             "reactionType": "EMPATHY",
+             "count": 17
+            }
+           ],
+           "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:comment:(activity:7001000000000000000,6000000000000002)"
+          },
+          "entityUrn": "urn:li:fsd_socialDetail:(urn:li:comment:(activity:7001000000000000000,6000000000000002),urn:li:comment:(activity:7001000000000000000,6000000000000002),urn:li:highlightedReply:-)"
+         },
+         "commenter": {
+          "image": {
+           "attributes": [
+            {
+             "detailData": {
+              "nonEntityProfilePicture": {
+               "vectorImage": {},
+               "profile": {
+                "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001"
+               }
+              }
+             }
+            }
+           ]
+          },
+          "commenterProfileId": "ACoAAFAKE000000000000000000000000000001",
+          "author": true,
+          "navigationUrl": "https://www.linkedin.com/in/fake-11?miniProfileUrn=fake",
+          "title": {
+           "text": "Fake text 12"
+          },
+          "urn": "urn:li:member:1001",
+          "actor": {},
+          "subtitle": "Fake subtitle 13"
+         },
+         "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000002)",
+         "permalink": "https://www.linkedin.com/fake/14",
+         "commentary": {
+          "text": "Fake text 15"
+         }
+        }
+       ]
+      },
+      "totalSocialActivityCounts": {
+       "numLikes": 26,
+       "liked": false,
+       "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000001)",
+       "numComments": 27,
+       "reactionTypeCounts": [
+        {
+         "reactionType": "LIKE",
+         "count": 28
+        },
+        {
+         "reactionType": "APPRECIATION",
+         "count": 29
+        }
+       ],
+       "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:comment:(activity:7001000000000000000,6000000000000001)"
+      },
+      "entityUrn": "urn:li:fsd_socialDetail:(urn:li:comment:(activity:7001000000000000000,6000000000000001),urn:li:comment:(activity:7001000000000000000,6000000000000001),urn:li:highlightedReply:-)"
+     },
+     "commenter": {
+      "image": {
+       "attributes": [
+        {
+         "detailData": {
+          "nonEntityProfilePicture": {
+           "vectorImage": {},
+           "profile": {
+            "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000002"
+           }
+          }
+         }
+        }
+       ]
+      },
+      "commenterProfileId": "ACoAAFAKE000000000000000000000000000002",
+      "author": false,
+      "navigationUrl": "https://www.linkedin.com/in/fake-23?miniProfileUrn=fake",
+      "title": {
+       "text": "Fake text 24"
+      },
+      "urn": "urn:li:member:1002",
+      "actor": {},
+      "subtitle": "Fake subtitle 25"
+     },
+     "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000001)",
+     "permalink": "https://www.linkedin.com/fake/26",
+     "commentary": {
+      "text": "Fake text 27"
+     }
+    },
+    {
+     "pinned": false,
+     "createdAt": 1767000000000,
+     "entityUrn": "urn:li:fsd_comment:(6000000000000003,urn:li:activity:7001000000000000000)",
+     "edited": false,
+     "socialDetail": {
+      "comments": {
+       "metadata": {
+        "socialActivityCounts": {
+         "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:comment:(activity:7001000000000000000,6000000000000003)"
+        }
+       },
+       "paging": {
+        "count": 1,
+        "start": 0,
+        "total": 38
+       },
+       "elements": [
+        {
+         "pinned": false,
+         "createdAt": 1767000000000,
+         "entityUrn": "urn:li:fsd_comment:(6000000000000004,urn:li:activity:7001000000000000000)",
+         "edited": false,
+         "socialDetail": {
+          "totalSocialActivityCounts": {
+           "numLikes": 39,
+           "liked": false,
+           "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000004)",
+           "numComments": 40,
+           "reactionTypeCounts": [
+            {
+             "reactionType": "LIKE",
+             "count": 41
+            }
+           ],
+           "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:comment:(activity:7001000000000000000,6000000000000004)"
+          },
+          "entityUrn": "urn:li:fsd_socialDetail:(urn:li:comment:(activity:7001000000000000000,6000000000000004),urn:li:comment:(activity:7001000000000000000,6000000000000004),urn:li:highlightedReply:-)"
+         },
+         "commenter": {
+          "image": {
+           "attributes": [
+            {
+             "detailData": {
+              "nonEntityProfilePicture": {
+               "vectorImage": {},
+               "profile": {
+                "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000003"
+               }
+              }
+             }
+            }
+           ]
+          },
+          "commenterProfileId": "ACoAAFAKE000000000000000000000000000003",
+          "author": false,
+          "navigationUrl": "https://www.linkedin.com/in/fake-35?miniProfileUrn=fake",
+          "title": {
+           "text": "Fake text 36"
+          },
+          "urn": "urn:li:member:1003",
+          "actor": {},
+          "subtitle": "Fake subtitle 37"
+         },
+         "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000004)",
+         "permalink": "https://www.linkedin.com/fake/38",
+         "commentary": {
+          "text": "Fake text 39"
+         }
+        }
+       ]
+      },
+      "totalSocialActivityCounts": {
+       "numLikes": 50,
+       "liked": false,
+       "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000003)",
+       "numComments": 51,
+       "reactionTypeCounts": [
+        {
+         "reactionType": "LIKE",
+         "count": 52
+        },
+        {
+         "reactionType": "APPRECIATION",
+         "count": 53
+        }
+       ],
+       "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:comment:(activity:7001000000000000000,6000000000000003)"
+      },
+      "entityUrn": "urn:li:fsd_socialDetail:(urn:li:comment:(activity:7001000000000000000,6000000000000003),urn:li:comment:(activity:7001000000000000000,6000000000000003),urn:li:highlightedReply:-)"
+     },
+     "commenter": {
+      "image": {
+       "attributes": [
+        {
+         "detailData": {
+          "nonEntityProfilePicture": {
+           "vectorImage": {},
+           "profile": {
+            "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000004"
+           }
+          }
+         }
+        }
+       ]
+      },
+      "commenterProfileId": "ACoAAFAKE000000000000000000000000000004",
+      "author": false,
+      "navigationUrl": "https://www.linkedin.com/in/fake-47?miniProfileUrn=fake",
+      "title": {
+       "text": "Fake text 48"
+      },
+      "urn": "urn:li:member:1004",
+      "actor": {},
+      "subtitle": "Fake subtitle 49"
+     },
+     "urn": "urn:li:comment:(activity:7001000000000000000,6000000000000003)",
+     "permalink": "https://www.linkedin.com/fake/50",
+     "commentary": {
+      "text": "Fake text 51"
+     }
+    }
+   ]
+  }
+ }
+}

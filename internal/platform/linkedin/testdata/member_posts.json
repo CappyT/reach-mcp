@@ -1,0 +1,323 @@
+{
+ "data": {
+  "feedDashProfileUpdatesByMemberShareFeed": {
+   "metadata": {
+    "paginationToken": "token-1"
+   },
+   "paging": {
+    "count": 5,
+    "start": 0
+   },
+   "elements": [
+    {
+     "metadata": {
+      "shareAudience": "PUBLIC",
+      "backendUrn": "urn:li:activity:7001000000000000000",
+      "shareUrn": "urn:li:share:7002000000000000000"
+     },
+     "socialContent": {
+      "shareUrl": "https://www.linkedin.com/posts/fake-activity-7001000000000000000-AbCd?utm_source=fake"
+     },
+     "content": {
+      "imageComponent": {
+       "images": [
+        {
+         "attributes": [
+          {
+           "detailData": {
+            "vectorImage": {}
+           }
+          }
+         ]
+        }
+       ]
+      }
+     },
+     "entityUrn": "urn:li:fsd_update:(urn:li:activity:7001000000000000000,MEMBER_SHARES,DEBUG_REASON,DEFAULT,false)",
+     "socialDetail": {
+      "totalSocialActivityCounts": {
+       "numLikes": 16,
+       "liked": false,
+       "urn": "urn:li:activity:7001000000000000000",
+       "numComments": 17,
+       "reactionTypeCounts": [
+        {
+         "reactionType": "ENTERTAINMENT",
+         "count": 18
+        },
+        {
+         "reactionType": "LIKE",
+         "count": 19
+        }
+       ],
+       "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:activity:7001000000000000000",
+       "numShares": 20,
+       "numImpressions": 21
+      },
+      "entityUrn": "urn:li:fsd_socialDetail:(urn:li:activity:7001000000000000000,urn:li:activity:7001000000000000000,urn:li:highlightedReply:-)"
+     },
+     "actor": {
+      "image": {
+       "attributes": [
+        {
+         "detailData": {
+          "nonEntityProfilePicture": {
+           "vectorImage": {},
+           "profile": {
+            "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001"
+           }
+          }
+         }
+        }
+       ]
+      },
+      "description": {
+       "text": "Fake text 15"
+      },
+      "backendUrn": "urn:li:member:1001",
+      "name": {
+       "text": "Fake text 16"
+      },
+      "navigationContext": {
+       "actionTarget": "https://www.linkedin.com/in/fake-17?miniProfileUrn=fake"
+      }
+     },
+     "commentary": {
+      "text": {
+       "text": "Fake text 18"
+      }
+     }
+    },
+    {
+     "metadata": {
+      "shareAudience": "PUBLIC",
+      "backendUrn": "urn:li:activity:7003000000000000000",
+      "shareUrn": "urn:li:share:7004000000000000000"
+     },
+     "socialContent": {
+      "shareUrl": "https://www.linkedin.com/posts/fake-activity-7001000000000000000-AbCd?utm_source=fake"
+     },
+     "socialDetail": {
+      "totalSocialActivityCounts": {
+       "numLikes": 30,
+       "liked": true,
+       "urn": "urn:li:activity:7005000000000000000",
+       "numComments": 31,
+       "reactionTypeCounts": [
+        {
+         "reactionType": "LIKE",
+         "count": 32
+        },
+        {
+         "reactionType": "APPRECIATION",
+         "count": 33
+        }
+       ],
+       "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:activity:7005000000000000000",
+       "numShares": 34
+      },
+      "entityUrn": "urn:li:fsd_socialDetail:(urn:li:activity:7005000000000000000,urn:li:activity:7003000000000000000,urn:li:highlightedReply:-)"
+     },
+     "actor": {
+      "image": {
+       "attributes": [
+        {
+         "detailData": {
+          "nonEntityProfilePicture": {
+           "vectorImage": {},
+           "profile": {
+            "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000002"
+           }
+          }
+         }
+        }
+       ]
+      },
+      "description": {
+       "text": "Fake text 28"
+      },
+      "backendUrn": "urn:li:member:1002",
+      "name": {
+       "text": "Fake text 29"
+      },
+      "navigationContext": {
+       "actionTarget": "https://www.linkedin.com/in/fake-30?miniProfileUrn=fake"
+      }
+     },
+     "entityUrn": "urn:li:fsd_update:(urn:li:activity:7003000000000000000,MEMBER_SHARES,DEBUG_REASON,DEFAULT,false)",
+     "header": {
+      "image": {
+       "attributes": [
+        {
+         "detailData": {
+          "nonEntityProfilePicture": {
+           "vectorImage": {},
+           "profile": {
+            "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001"
+           }
+          }
+         }
+        }
+       ]
+      },
+      "navigationContext": {
+       "actionTarget": "https://www.linkedin.com/in/fake-34?miniProfileUrn=fake"
+      },
+      "text": {
+       "text": "Fake text 35"
+      }
+     },
+     "commentary": {
+      "text": {
+       "text": "Fake text 36"
+      }
+     }
+    },
+    {
+     "metadata": {
+      "shareAudience": "PUBLIC",
+      "backendUrn": "urn:li:activity:7006000000000000000",
+      "shareUrn": "urn:li:ugcPost:7007000000000000000"
+     },
+     "resharedUpdate": {
+      "metadata": {
+       "shareAudience": "PUBLIC",
+       "backendUrn": "urn:li:activity:7008000000000000000",
+       "shareUrn": "urn:li:ugcPost:7009000000000000000"
+      },
+      "socialContent": {
+       "shareUrl": "https://www.linkedin.com/posts/fake-activity-7001000000000000000-AbCd?utm_source=fake"
+      },
+      "content": {
+       "entityComponent": {
+        "image": {
+         "attributes": [
+          {
+           "detailData": {
+            "nonEntityCompanyLogo": {
+             "company": {
+              "entityUrn": "urn:li:fsd_company:2001"
+             },
+             "vectorImage": {}
+            }
+           }
+          }
+         ]
+        },
+        "description": {
+         "text": "Fake text 41"
+        },
+        "title": {
+         "text": "Fake text 42"
+        },
+        "subtitle": {
+         "text": "Fake text 43"
+        },
+        "navigationContext": {
+         "actionTarget": "https://www.linkedin.com/in/fake-44?miniProfileUrn=fake"
+        }
+       }
+      },
+      "socialDetail": {
+       "totalSocialActivityCounts": {
+        "numLikes": 55,
+        "liked": true,
+        "urn": "urn:li:ugcPost:7009000000000000000",
+        "numComments": 56,
+        "reactionTypeCounts": [
+         {
+          "reactionType": "LIKE",
+          "count": 57
+         }
+        ],
+        "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:ugcPost:7009000000000000000",
+        "numShares": 58
+       },
+       "entityUrn": "urn:li:fsd_socialDetail:(urn:li:ugcPost:7009000000000000000,urn:li:ugcPost:7009000000000000000,urn:li:highlightedReply:-)"
+      },
+      "actor": {
+       "image": {
+        "attributes": [
+         {
+          "detailData": {
+           "nonEntityProfilePicture": {
+            "vectorImage": {},
+            "profile": {
+             "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000003"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "description": {
+        "text": "Fake text 52"
+       },
+       "backendUrn": "urn:li:member:1003",
+       "name": {
+        "text": "Fake text 53"
+       },
+       "navigationContext": {
+        "actionTarget": "https://www.linkedin.com/in/fake-54?miniProfileUrn=fake"
+       }
+      },
+      "entityUrn": "urn:li:fsd_update:(urn:li:activity:7008000000000000000,MEMBER_SHARES,EMPTY,RESHARED,false)",
+      "commentary": {
+       "text": {
+        "text": "Fake text 55"
+       }
+      }
+     },
+     "socialContent": {
+      "shareUrl": "https://www.linkedin.com/posts/fake-activity-7001000000000000000-AbCd?utm_source=fake"
+     },
+     "socialDetail": {
+      "totalSocialActivityCounts": {
+       "numLikes": 67,
+       "liked": false,
+       "urn": "urn:li:ugcPost:7007000000000000000",
+       "numComments": 68,
+       "reactionTypeCounts": [
+        {
+         "reactionType": "LIKE",
+         "count": 69
+        }
+       ],
+       "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:ugcPost:7007000000000000000",
+       "numShares": 70,
+       "numImpressions": 71
+      },
+      "entityUrn": "urn:li:fsd_socialDetail:(urn:li:ugcPost:7007000000000000000,urn:li:ugcPost:7007000000000000000,urn:li:highlightedReply:-)"
+     },
+     "actor": {
+      "image": {
+       "attributes": [
+        {
+         "detailData": {
+          "nonEntityProfilePicture": {
+           "vectorImage": {},
+           "profile": {
+            "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001"
+           }
+          }
+         }
+        }
+       ]
+      },
+      "description": {
+       "text": "Fake text 65"
+      },
+      "backendUrn": "urn:li:member:1001",
+      "name": {
+       "text": "Fake text 66"
+      },
+      "navigationContext": {
+       "actionTarget": "https://www.linkedin.com/in/fake-67?miniProfileUrn=fake"
+      }
+     },
+     "entityUrn": "urn:li:fsd_update:(urn:li:activity:7006000000000000000,MEMBER_SHARES,DEBUG_REASON,DEFAULT,false)"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "data": {
+  "identityDashProfilesByMemberIdentity": null
+ },
+ "errors": [
+  {
+   "path": [
+    "fake"
+   ],
+   "extensions": {
+    "classification": "DataFetchingException",
+    "status": 403
+   },
+   "message": "fake message"
+  }
+ ]
+}

@@ -1,0 +1,104 @@
+{
+ "data": {
+  "searchDashClustersByAll": {
+   "metadata": {},
+   "paging": {
+    "count": 10,
+    "start": 0,
+    "total": 11
+   },
+   "elements": [
+    {
+     "items": [
+      {
+       "item": {}
+      }
+     ]
+    },
+    {
+     "items": [
+      {
+       "item": {
+        "entityResult": {
+         "trackingUrn": "urn:li:company:2001",
+         "title": {
+          "text": "Fake text 2"
+         },
+         "entityUrn": "urn:li:fsd_entityResultViewModel:(urn:li:fsd_company:2001,SEARCH_SRP,DEFAULT)",
+         "primarySubtitle": {
+          "text": "Fake text 3"
+         },
+         "summary": {
+          "text": "Fake text 4"
+         },
+         "image": {
+          "attributes": [
+           {
+            "detailData": {
+             "nonEntityCompanyLogo": {
+              "company": {
+               "entityUrn": "urn:li:fsd_company:2001"
+              },
+              "vectorImage": {}
+             }
+            }
+           }
+          ]
+         },
+         "secondarySubtitle": {
+          "text": "Fake text 7"
+         },
+         "navigationUrl": "https://www.linkedin.com/in/fake-8?miniProfileUrn=fake",
+         "navigationContext": {
+          "url": "https://www.linkedin.com/fake/9"
+         }
+        }
+       }
+      },
+      {
+       "item": {
+        "entityResult": {
+         "trackingUrn": "urn:li:company:2002",
+         "title": {
+          "text": "Fake text 10"
+         },
+         "entityUrn": "urn:li:fsd_entityResultViewModel:(urn:li:fsd_company:2002,SEARCH_SRP,DEFAULT)",
+         "primarySubtitle": {
+          "text": "Fake text 11"
+         },
+         "summary": {
+          "text": "Fake text 12"
+         },
+         "image": {
+          "attributes": [
+           {
+            "detailData": {
+             "nonEntityCompanyLogo": {
+              "company": {
+               "entityUrn": "urn:li:fsd_company:2002"
+              },
+              "vectorImage": {}
+             }
+            }
+           }
+          ]
+         },
+         "secondarySubtitle": {
+          "text": "Fake text 15"
+         },
+         "navigationUrl": "https://www.linkedin.com/in/fake-16?miniProfileUrn=fake",
+         "navigationContext": {
+          "url": "https://www.linkedin.com/fake/17"
+         }
+        }
+       }
+      },
+      {
+       "item": {}
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
