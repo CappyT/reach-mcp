@@ -20,21 +20,26 @@ All tools are read-only, except two mail tools that create and disable masked em
 
 ## Use it on your computer
 
-You need Docker. The image is for amd64 only. To add reach-mcp to Claude Code:
+On a Mac with an Apple chip, download the program and add it to Claude Code:
 
 ```sh
-claude mcp add --scope user reach -- \
-  docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.8.0 local
+mkdir -p ~/.local/bin
+curl -fL -o ~/.local/bin/reach-mcp \
+  https://github.com/CappyT/reach-mcp/releases/latest/download/reach-mcp-darwin-arm64
+chmod +x ~/.local/bin/reach-mcp
+claude mcp add --scope user reach -- ~/.local/bin/reach-mcp local
 ```
 
-For Claude Desktop, add this to `claude_desktop_config.json`:
+For another computer, change the end of the address: `darwin-amd64` (Intel Mac), `linux-amd64`, `linux-arm64`, `windows-amd64.exe` or `windows-arm64.exe`. All files are on the [releases page](https://github.com/CappyT/reach-mcp/releases).
+
+For Claude Desktop, add this to `claude_desktop_config.json`, with the full path of the program:
 
 ```json
 {
   "mcpServers": {
     "reach": {
-      "command": "docker",
-      "args": ["run", "--rm", "-i", "-v", "reach-mcp:/home/nonroot", "ghcr.io/cappyt/reach-mcp:v0.8.0", "local"]
+      "command": "/Users/jane/.local/bin/reach-mcp",
+      "args": ["local"]
     }
   }
 }
@@ -47,8 +52,7 @@ The client starts and stops the server. Amazon search works at once, and the oth
 Log in from a private browser window, copy the cookies into a file, then close the window without logging out. If reach-mcp and your browser share a session, one of them can lose it.
 
 ```sh
-docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.8.0 \
-  account import reddit --account JDoe42 --local < cookie
+~/.local/bin/reach-mcp account import reddit --account JDoe42 --local < cookie
 ```
 
 | Platform | `--account` | Content of the cookie file |
@@ -59,24 +63,34 @@ docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.8.0 \
 
 Delete the file and restart the MCP client to see the new tools. If you import new cookies for an account that is already there, no restart is needed.
 
-To see your accounts, run the same command with `account list --local`. If one has `dead_since`, the platform rejected its session: import new cookies.
+To see your accounts, run `~/.local/bin/reach-mcp account list --local`. If one has `dead_since`, the platform rejected its session: import new cookies.
 
-The cookies are in the Docker volume `reach-mcp`. They are not encrypted, so anyone who can use Docker on your computer can read them. `docker volume rm reach-mcp` deletes them.
+The cookies are in `~/Library/Application Support/reach-mcp` on macOS, `~/.config/reach-mcp` on Linux and `%LocalAppData%\reach-mcp` on Windows. They are not encrypted. On macOS and Linux only your user can read them. On Windows they have the permissions of the folder they are in. Delete the folder to remove them.
 
 You can open several sessions of your client at once: they share the accounts. The request rate is limited per session, so many busy sessions send more requests.
 
 ### Add a mailbox
 
-Mail works with a [Stalwart](https://stalw.art) server. Write a `config.yaml` with only the `mail` section of the [example](#config), and set `MAIL_API_KEY` to the API key of the mailbox. If you already added the server, remove it with `claude mcp remove --scope user reach`. Then add it with these options:
+Mail works with a [Stalwart](https://stalw.art) server. In the folder above, write a `config.yaml` with only the `mail` section of the [example](#config). Then give the API key of the mailbox to the server:
 
 ```sh
-claude mcp add --scope user reach -e MAIL_API_KEY="$MAIL_API_KEY" -- \
-  docker run --rm -i -e MAIL_API_KEY -v reach-mcp:/home/nonroot \
-  -v "$PWD/config.yaml:/config.yaml:ro,z" \
-  ghcr.io/cappyt/reach-mcp:v0.8.0 local --config /config.yaml
+claude mcp remove --scope user reach
+claude mcp add --scope user reach -e MAIL_API_KEY="$MAIL_API_KEY" -- ~/.local/bin/reach-mcp local
 ```
 
 The local server can read mail. The tools that manage masked addresses need the hosted server.
+
+### Run it in Docker
+
+The image is for amd64 only. The accounts are in the volume `reach-mcp`.
+
+```sh
+claude mcp add --scope user reach -- \
+  docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.8.0 local
+
+docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.8.0 \
+  account import reddit --account JDoe42 --local < cookie
+```
 
 ## Host it for several clients
 
@@ -168,22 +182,13 @@ The server reads the config only at start. Restart it after a change.
 
 ## Build
 
-The platform libraries (`go-reddit`, `go-linkedin`, `go-instagram`, `go-jmap` and `go-amazon`, all under `CappyT`) are private Go modules. Without access to them you cannot build the server: use the image.
+The platform libraries (`go-reddit`, `go-linkedin`, `go-instagram`, `go-jmap` and `go-amazon`, all under `CappyT`) are private Go modules. Without access to them you cannot build the server: use a release.
 
 ```sh
 export GOPRIVATE='github.com/CappyT/*'
 go build ./cmd/reach-mcp
 go test -race ./...
 ```
-
-To use your build in place of the image, run `reach-mcp local`:
-
-```sh
-claude mcp add --scope user reach -- "$PWD/reach-mcp" local
-./reach-mcp account import reddit --account JDoe42 --local < cookie
-```
-
-It builds for Linux, macOS and Windows. Accounts and an optional `config.yaml` are in `~/.config/reach-mcp` on Linux, `~/Library/Application Support/reach-mcp` on macOS and `%LocalAppData%\reach-mcp` on Windows. On Linux and macOS only your user can read the accounts. On Windows they have the permissions of the folder they are in.
 
 The Docker build takes one read-only deploy key per library:
 
