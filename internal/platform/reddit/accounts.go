@@ -40,8 +40,7 @@ func (s *Sessions) ImportAccount(ctx context.Context, name, cookie string) (stri
 	if sess != nil {
 		stored = sess.Username()
 	}
-	s.imported(stored)
-	if clearErr := s.db.ClearDead(ctx, platform, stored); clearErr != nil {
+	if clearErr := s.status.Imported(ctx, stored); clearErr != nil {
 		return "", clearErr
 	}
 	if saveFailed {
@@ -80,7 +79,7 @@ func (s *Sessions) ListAccounts(ctx context.Context) ([]server.Account, error) {
 	}
 	var out []server.Account
 	for _, name := range s.client.Accounts(ctx) {
-		since, err := s.db.DeadSince(ctx, platform, name)
+		since, err := s.status.DeadSince(ctx, name)
 		if err != nil {
 			return nil, err
 		}

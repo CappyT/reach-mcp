@@ -1,0 +1,39 @@
+{
+ "data": {
+  "identityDashNotificationCardsByFilterVanityName": {
+   "metadata": {
+    "numUnseen": 11
+   },
+   "paging": {
+    "count": 10,
+    "start": 0
+   },
+   "elements": [
+    {
+     "objectUrn": "urn:li:notificationV2:(urn:li:member:1001,BIRTHDAY_PROP,urn:li:uniqueSuffix:(urn:li:none,fake)))",
+     "entityUrn": "urn:li:fsd_notificationCard:(BIRTHDAY_PROP,urn:li:uniqueSuffix:(urn:li:none,fake)))",
+     "headline": {
+      "text": "Fake text 6"
+     },
+     "read": false,
+     "publishedAt": 1767000000000,
+     "cardAction": {
+      "actionTarget": "/feed/?fake=7"
+     }
+    },
+    {
+     "objectUrn": "urn:li:notificationV2:(urn:li:member:1001,WEEKLY_ANALYTICS_RECAP,urn:li:uniqueSuffix:(urn:li:none,fake)))",
+     "entityUrn": "urn:li:fsd_notificationCard:(WEEKLY_ANALYTICS_RECAP,urn:li:uniqueSuffix:(urn:li:none,fake)))",
+     "headline": {
+      "text": "Fake text 8"
+     },
+     "read": false,
+     "publishedAt": 1767000000000,
+     "cardAction": {
+      "actionTarget": "/feed/?fake=9"
+     }
+    }
+   ]
+  }
+ }
+}

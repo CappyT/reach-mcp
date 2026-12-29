@@ -3,7 +3,6 @@ package reddit
 import (
 	"context"
 	"fmt"
-	"math"
 
 	"github.com/CappyT/go-reddit/awards"
 	"github.com/CappyT/go-reddit/gql"
@@ -117,7 +116,7 @@ func newPostStats(id string, cs *awards.CreatorStats, trends bool) PostStats {
 		out.NumComments = p.CommentCount.Int64()
 	}
 	if g := s.ViewsByGeo; g != nil {
-		out.OtherPercent = percent(g.OtherPercent)
+		out.OtherPercent = tools.Percent(g.OtherPercent)
 	}
 	if trends {
 		out.Trends = &Trends{
@@ -137,15 +136,9 @@ func countryShares(g *model.GeoSplit) []CountryShare {
 		return out
 	}
 	for _, d := range g.Data {
-		out = append(out, CountryShare{Country: d.CountryCode, Percent: percent(d.Percent)})
+		out = append(out, CountryShare{Country: d.CountryCode, Percent: tools.Percent(d.Percent)})
 	}
 	return out
-}
-
-// percent turns the fraction that Reddit sends into a percentage with two
-// decimals.
-func percent(fraction float64) float64 {
-	return math.Round(fraction*10000) / 100
 }
 
 // statTotal returns nil for a counter that Reddit marks as not available, so

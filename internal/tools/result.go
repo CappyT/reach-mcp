@@ -1,11 +1,12 @@
 // Package tools holds what every Platform's tools share: the coded tool
-// error, the body cut and the opaque page token.
+// error, the body cut, the percentage and the opaque page token.
 package tools
 
 import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"unicode/utf8"
 )
@@ -76,6 +77,11 @@ func Skip(s string, n int) string {
 		s = s[size:]
 	}
 	return s
+}
+
+// Percent turns a fraction into a percentage with two decimals.
+func Percent(fraction float64) float64 {
+	return math.Round(fraction*10000) / 100
 }
 
 // errBadPageToken is the cause of every refused page token.

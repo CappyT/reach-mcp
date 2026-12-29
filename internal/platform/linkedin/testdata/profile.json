@@ -1,0 +1,232 @@
+{
+ "data": {
+  "identityDashProfilesByMemberIdentity": {
+   "elements": [
+    {
+     "objectUrn": "urn:li:member:1001",
+     "profileEducations": {
+      "paging": {
+       "count": 20,
+       "start": 0,
+       "total": 11
+      },
+      "elements": [
+       {
+        "degreeName": "Fake degreeName 2",
+        "entityUrn": "urn:li:fsd_profileEducation:(ACoAAFAKE000000000000000000000000000001,5001)",
+        "schoolName": "Fake schoolName 3",
+        "fieldOfStudy": "Fake fieldOfStudy 4"
+       }
+      ]
+     },
+     "followingState": {
+      "entityUrn": "urn:li:fsd_followingState:1",
+      "following": false,
+      "followerCount": 15
+     },
+     "publicIdentifier": "fake-member-6",
+     "profileCertifications": {
+      "paging": {
+       "count": 20,
+       "start": 0,
+       "total": 17
+      },
+      "elements": [
+       {
+        "dateRange": {
+         "start": {
+          "month": 3,
+          "year": 2020
+         },
+         "end": {
+          "month": 3,
+          "year": 2020
+         }
+        },
+        "entityUrn": "urn:li:fsd_profileCertification:(ACoAAFAKE000000000000000000000000000001,5002)",
+        "authority": "Fake authority 8",
+        "name": "Fake name 9",
+        "company": {
+         "name": "Fake name 10",
+         "entityUrn": "urn:li:fsd_company:2001",
+         "url": "https://www.linkedin.com/fake/14"
+        },
+        "url": "https://www.linkedin.com/fake/15"
+       },
+       {
+        "dateRange": {
+         "start": {
+          "month": 3,
+          "year": 2020
+         }
+        },
+        "entityUrn": "urn:li:fsd_profileCertification:(ACoAAFAKE000000000000000000000000000001,5003)",
+        "authority": "Fake authority 16",
+        "name": "Fake name 17",
+        "company": {
+         "name": "Fake name 18",
+         "entityUrn": "urn:li:fsd_company:2001",
+         "url": "https://www.linkedin.com/fake/22"
+        },
+        "url": "https://www.linkedin.com/fake/23"
+       }
+      ]
+     },
+     "connections": {
+      "paging": {
+       "count": 1,
+       "start": 0,
+       "total": 34
+      },
+      "elements": [
+       {
+        "entityUrn": "urn:li:fsd_connection:ACoAAFAKE000000000000000000000000000002"
+       }
+      ]
+     },
+     "firstName": "Fake firstName 25",
+     "profilePicture": {},
+     "profileSkills": {
+      "paging": {
+       "count": 20,
+       "start": 0,
+       "total": 39
+      },
+      "elements": [
+       {
+        "name": "Fake name 30",
+        "entityUrn": "urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,44)"
+       },
+       {
+        "name": "Fake name 31",
+        "entityUrn": "urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,45)"
+       }
+      ]
+     },
+     "lastName": "Fake lastName 32",
+     "industry": {
+      "name": "Fake name 33",
+      "entityUrn": "urn:li:fsd_industry:1"
+     },
+     "premium": false,
+     "influencer": false,
+     "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+     "headline": "Fake headline 34",
+     "summary": "Fake summary 35",
+     "creator": false,
+     "profilePositionGroups": {
+      "paging": {
+       "count": 20,
+       "start": 0,
+       "total": 46
+      },
+      "elements": [
+       {
+        "profilePositionInPositionGroup": {
+         "paging": {
+          "count": 20,
+          "start": 0,
+          "total": 47
+         },
+         "elements": [
+          {
+           "dateRange": {
+            "start": {
+             "month": 3,
+             "year": 2020
+            }
+           },
+           "employmentType": {
+            "name": "Fake name 38",
+            "entityUrn": "urn:li:fsd_employmentType:1"
+           },
+           "companyName": "Fake companyName 39",
+           "description": "Fake description 40",
+           "title": "Fake title 41",
+           "entityUrn": "urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5004)"
+          }
+         ]
+        },
+        "entityUrn": "urn:li:fsd_profilePositionGroup:(ACoAAFAKE000000000000000000000000000001,22537d6e8e5005c456ade7f88243d0595b)",
+        "dateRange": {
+         "start": {
+          "month": 3,
+          "year": 2020
+         }
+        },
+        "companyName": "Fake companyName 42"
+       },
+       {
+        "profilePositionInPositionGroup": {
+         "paging": {
+          "count": 20,
+          "start": 0,
+          "total": 53
+         },
+         "elements": [
+          {
+           "locationName": "Fake locationName 44",
+           "dateRange": {
+            "start": {
+             "month": 3,
+             "year": 2020
+            }
+           },
+           "employmentType": {
+            "name": "Fake name 45",
+            "entityUrn": "urn:li:fsd_employmentType:1"
+           },
+           "companyName": "Fake companyName 46",
+           "description": "Fake description 47",
+           "title": "Fake title 48",
+           "geo": {
+            "entityUrn": "urn:li:fsd_geo:1"
+           },
+           "entityUrn": "urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5007)",
+           "company": {
+            "entityUrn": "urn:li:fsd_company:2002",
+            "name": "Fake name 49",
+            "industry": [
+             {
+              "name": "Fake name 50",
+              "entityUrn": "urn:li:fsd_industry:1"
+             }
+            ],
+            "url": "https://www.linkedin.com/fake/54"
+           }
+          }
+         ]
+        },
+        "company": {
+         "entityUrn": "urn:li:fsd_company:2002",
+         "name": "Fake name 55",
+         "industry": [
+          {
+           "name": "Fake name 56",
+           "entityUrn": "urn:li:fsd_industry:1"
+          }
+         ],
+         "url": "https://www.linkedin.com/fake/60"
+        },
+        "entityUrn": "urn:li:fsd_profilePositionGroup:(ACoAAFAKE000000000000000000000000000001,a8777bd1415c60ed1292aca3c6168fe495f77454)",
+        "dateRange": {
+         "start": {
+          "month": 3,
+          "year": 2020
+         }
+        },
+        "companyName": "Fake companyName 61"
+       }
+      ]
+     },
+     "geoLocation": {
+      "geo": {
+       "entityUrn": "urn:li:fsd_geo:1",
+       "defaultLocalizedName": "Fake defaultLocalizedName 62"
+      }
+     }
+    }
+   ]
+  }
+ }
+}

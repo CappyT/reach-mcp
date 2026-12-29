@@ -1,0 +1,37 @@
+{
+ "data": {
+  "premiumDashAnalyticsCardByIds": [
+   {
+    "component": {
+     "barChartModule": {
+      "dataPoints": [
+       {
+        "yPercent": 0.25,
+        "yValue": 11,
+        "xLabel": {
+         "text": "Fake text 2"
+        }
+       },
+       {
+        "yPercent": 0.25,
+        "yValue": 13,
+        "xLabel": {
+         "text": "Fake text 4"
+        }
+       }
+      ]
+     }
+    },
+    "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST,urn:li:activity:7001000000000000000,ANALYTICS,DETAILS,1)",
+    "header": {
+     "title": {
+      "text": "Fake text 5"
+     },
+     "subtitle": {
+      "text": "Fake text 6"
+     }
+    }
+   }
+  ]
+ }
+}

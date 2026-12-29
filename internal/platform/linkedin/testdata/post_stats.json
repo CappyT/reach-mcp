@@ -1,0 +1,260 @@
+{
+ "data": {
+  "premiumDashAnalyticsViewByAnalyticsEntity": {
+   "elements": [
+    {
+     "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsView:(POST_SUMMARY,urn:li:activity:7001000000000000000)",
+     "title": {
+      "text": "Fake text 1"
+     },
+     "sections": [
+      {
+       "card": [
+        {
+         "components": [
+          {
+           "summary": {
+            "detail": {
+             "ctaList": {
+              "items": [
+               {
+                "primaryTitle": {
+                 "text": "Impressions"
+                },
+                "primaryText": {
+                 "text": "1,002"
+                },
+                "title": "Impressions"
+               },
+               {
+                "primaryTitle": {
+                 "text": "Members reached"
+                },
+                "primaryText": {
+                 "text": "1,003"
+                },
+                "title": "Members reached"
+               }
+              ]
+             }
+            }
+           }
+          },
+          {}
+         ],
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST_SUMMARY,urn:li:activity:7001000000000000000,ANALYTICS,SUMMARY,TEXT_POST_DISCOVERY)",
+         "header": {
+          "title": {
+           "text": "Fake text 4"
+          }
+         }
+        },
+        {
+         "components": [
+          {
+           "customComponent": {
+            "creatorComponent": {
+             "metricRowList": {
+              "items": [
+               {
+                "title": {
+                 "text": "Profile viewers from this post"
+                },
+                "value": 15.0
+               },
+               {
+                "title": {
+                 "text": "Followers gained from this post"
+                },
+                "value": 16.0
+               }
+              ]
+             }
+            },
+            "premiumDashboardComponent": null
+           }
+          }
+         ],
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST_SUMMARY,urn:li:activity:7001000000000000000,ANALYTICS,DUMMY,PROFILE_ACTIVITY)",
+         "header": {
+          "title": {
+           "text": "Fake text 7"
+          }
+         }
+        },
+        {
+         "component": {
+          "summary": {
+           "detail": {
+            "ctaList": {
+             "items": [
+              {
+               "primaryTitle": {
+                "text": "Reactions"
+               },
+               "primaryText": {
+                "text": "1,008"
+               },
+               "title": "Reactions"
+              },
+              {
+               "primaryTitle": {
+                "text": "Comments"
+               },
+               "primaryText": {
+                "text": "1,009"
+               },
+               "title": "Comments"
+              },
+              {
+               "primaryTitle": {
+                "text": "Reposts"
+               },
+               "primaryText": {
+                "text": "1,010"
+               },
+               "title": "Reposts"
+              },
+              {
+               "primaryTitle": {
+                "text": "Saves"
+               },
+               "primaryText": {
+                "text": "1,011"
+               },
+               "title": "Saves"
+              },
+              {
+               "primaryTitle": {
+                "text": "Sends on LinkedIn"
+               },
+               "primaryText": {
+                "text": "1,012"
+               },
+               "title": "Sends on LinkedIn"
+              }
+             ]
+            }
+           }
+          }
+         },
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST_SUMMARY,urn:li:activity:7001000000000000000,ANALYTICS,SUMMARY,TEXT_POST_ENGAGEMENTS)",
+         "header": {
+          "title": {
+           "text": "Fake text 13"
+          }
+         }
+        },
+        {
+         "components": [
+          {
+           "customComponent": {
+            "creatorComponent": {
+             "meterBars": {
+              "navigationUrl": "https://www.linkedin.com/in/fake-14?miniProfileUrn=fake",
+              "meterBars": [
+               {
+                "subtitle": {
+                 "text": "Fake text 15"
+                },
+                "meterPercent": 40.0,
+                "title": {
+                 "text": "Fake text 16"
+                },
+                "category": "OCCUPATION_SENIORITY"
+               },
+               {
+                "subtitle": {
+                 "text": "Fake text 17"
+                },
+                "meterPercent": 40.0,
+                "title": {
+                 "text": "Fake text 18"
+                },
+                "category": "INDUSTRY"
+               },
+               {
+                "subtitle": {
+                 "text": "Fake text 19"
+                },
+                "meterPercent": 40.0,
+                "title": {
+                 "text": "Fake text 20"
+                },
+                "category": "REGION_GEO"
+               }
+              ]
+             }
+            },
+            "premiumDashboardComponent": null
+           }
+          }
+         ],
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST_SUMMARY,urn:li:activity:7001000000000000000,ANALYTICS,DUMMY,TEXT_POST_IMPRESSION_TOP_DEMOGRAPHICS)",
+         "header": {
+          "title": {
+           "text": "Fake text 21"
+          }
+         }
+        },
+        {
+         "components": [
+          {
+           "analyticsObjectList": {
+            "items": [
+             {
+              "content": {}
+             },
+             {
+              "content": {}
+             },
+             {
+              "content": {}
+             },
+             {
+              "content": {}
+             }
+            ]
+           }
+          }
+         ],
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST_SUMMARY,urn:li:activity:7001000000000000000,ANALYTICS,DETAILS,PROFILE_VIEWERS)",
+         "header": {
+          "title": {
+           "text": "Fake text 22"
+          }
+         }
+        },
+        {
+         "components": [
+          {
+           "analyticsObjectList": {
+            "items": [
+             {
+              "content": {}
+             }
+            ]
+           }
+          }
+         ],
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST_SUMMARY,urn:li:activity:7001000000000000000,ANALYTICS,INFORMATION,CREATOR_DASHBOARD_ENTRY_POINT)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "errors": [
+  {
+   "path": [
+    "fake"
+   ],
+   "extensions": {
+    "classification": "DataFetchingException"
+   },
+   "message": "fake message"
+  }
+ ]
+}

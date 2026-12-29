@@ -1,0 +1,18 @@
+{
+ "data": {
+  "identityDashProfilesByMe": {
+   "elements": [
+    {
+     "firstName": "Fake firstName 1",
+     "lastName": "Fake lastName 2",
+     "profilePicture": {},
+     "premium": false,
+     "objectUrn": "urn:li:member:1001",
+     "entityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+     "headline": "Fake headline 6",
+     "publicIdentifier": "fake-member-7"
+    }
+   ]
+  }
+ }
+}

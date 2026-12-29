@@ -1,0 +1,82 @@
+{
+ "data": {
+  "premiumDashAnalyticsViewByAnalyticsEntity": {
+   "elements": [
+    {
+     "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsView:(POST,urn:li:share:7001000000000000000)",
+     "title": {
+      "text": "Fake text 1"
+     },
+     "sections": [
+      {
+       "header": {
+        "title": {
+         "text": "1,002"
+        },
+        "subtitle": {
+         "text": "Impressions"
+        }
+       },
+       "card": [
+        {
+         "component": {},
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST,urn:li:activity:7002000000000000000,ANALYTICS,HIGHLIGHTS,1)",
+         "header": {
+          "title": {
+           "text": "Fake text 3"
+          },
+          "subtitle": {
+           "text": "Fake text 4"
+          }
+         }
+        },
+        {
+         "component": {
+          "barChartModule": {
+           "dataPoints": [
+            {
+             "yPercent": 0.25,
+             "yValue": 15,
+             "xLabel": {
+              "text": "Fake text 6"
+             }
+            },
+            {
+             "yPercent": 0.25,
+             "yValue": 17,
+             "xLabel": {
+              "text": "Fake text 8"
+             }
+            }
+           ]
+          }
+         },
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST,urn:li:activity:7002000000000000000,ANALYTICS,DETAILS,1)",
+         "header": {
+          "title": {
+           "text": "Fake text 9"
+          },
+          "subtitle": {
+           "text": "Fake text 10"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "errors": [
+  {
+   "path": [
+    "fake"
+   ],
+   "extensions": {
+    "classification": "DataFetchingException"
+   },
+   "message": "fake message"
+  }
+ ]
+}

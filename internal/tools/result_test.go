@@ -46,6 +46,19 @@ func TestSkip(t *testing.T) {
 	}
 }
 
+func TestPercent(t *testing.T) {
+	for name, tc := range map[string]struct{ fraction, want float64 }{
+		"zero":       {0, 0},
+		"rounded":    {0.3289831109011456, 32.9},
+		"two digits": {0.3333, 33.33},
+		"whole":      {1, 100},
+	} {
+		if got := Percent(tc.fraction); got != tc.want {
+			t.Errorf("%s: Percent(%v) = %v, want %v", name, tc.fraction, got, tc.want)
+		}
+	}
+}
+
 func TestPageTokenRoundTrip(t *testing.T) {
 	type page struct {
 		After string `json:"a"`
