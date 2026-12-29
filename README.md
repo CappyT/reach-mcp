@@ -18,9 +18,36 @@ Reddit, LinkedIn and Instagram work through the session cookies of your browser,
 
 All tools are read-only, except two mail tools that create and disable masked email addresses.
 
+## Quick start
+
+Write a `config.yaml` as shown in [Config](#config), then run the image:
+
+```sh
+mkdir data
+docker run -d --name reach-mcp \
+  --user "$(id -u):$(id -g)" \
+  -p 127.0.0.1:8080:8080 \
+  -e MAIL_API_KEY \
+  -v ./config.yaml:/etc/reach-mcp/config.yaml:ro,Z \
+  -v ./data:/data:Z \
+  --tmpfs /run/reach-mcp:mode=1777 \
+  ghcr.io/cappyt/reach-mcp:v0.7.0 serve
+```
+
+Leave out `MAIL_API_KEY` if the config has no `mail` section. The image is for amd64 only.
+
+The MCP endpoint is `http://localhost:8080/mcp`, and `/healthz` is the health check. The server has no TLS: keep it on a private network or behind a reverse proxy.
+
+To connect Claude Code:
+
+```sh
+claude mcp add --transport http reach http://localhost:8080/mcp \
+  --header "Authorization: Bearer $(cat token)"
+```
+
 ## Build
 
-The platform libraries (`go-reddit`, `go-linkedin`, `go-instagram`, `go-jmap` and `go-amazon`, all under `CappyT`) are private Go modules. Without access to them you can read this code, but you cannot build it.
+The platform libraries (`go-reddit`, `go-linkedin`, `go-instagram`, `go-jmap` and `go-amazon`, all under `CappyT`) are private Go modules. Without access to them you cannot build the server: use the image.
 
 ```sh
 export GOPRIVATE='github.com/CappyT/*'
@@ -88,32 +115,17 @@ Make a token for each client and put its hash in `token_sha256`:
 
 ```sh
 openssl rand -base64 32 | tr -d '\n' > token
-reach-mcp token hash < token
+docker run --rm -i ghcr.io/cappyt/reach-mcp:v0.7.0 token hash < token
 ```
 
 The server reads the config only at start. Restart it after a change.
-
-## Run
-
-```sh
-reach-mcp serve --config config.yaml --db reach.db --admin-socket ./admin.sock
-```
-
-The MCP endpoint is `http://localhost:8080/mcp`, and `/healthz` is the health check. The server has no TLS: keep it on a private network or behind a reverse proxy.
-
-To connect Claude Code:
-
-```sh
-claude mcp add --transport http reach http://localhost:8080/mcp \
-  --header "Authorization: Bearer $(cat token)"
-```
 
 ## Add accounts
 
 Mail and Amazon need only the config. For the other platforms, import the cookies while the server runs:
 
 ```sh
-reach-mcp account import reddit --account JDoe42 --admin-socket ./admin.sock < cookie
+docker exec -i reach-mcp /reach-mcp account import reddit --account JDoe42 < cookie
 ```
 
 | Platform | `--account` | Content of the cookie file |
@@ -124,4 +136,4 @@ reach-mcp account import reddit --account JDoe42 --admin-socket ./admin.sock < c
 
 Log in from a private browser window, copy the cookies, then close the window without logging out. If the server and your browser share a session, one of them can lose it.
 
-`reach-mcp account list --admin-socket ./admin.sock` shows the accounts. If one has `dead_since`, the platform rejected its session: import new cookies. For a mail account, replace the API key and restart the server.
+`docker exec reach-mcp /reach-mcp account list` shows the accounts. If one has `dead_since`, the platform rejected its session: import new cookies. For a mail account, replace the API key and restart the server.
