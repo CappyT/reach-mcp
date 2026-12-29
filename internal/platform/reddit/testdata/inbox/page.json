@@ -1,0 +1,364 @@
+{
+ "data": {
+  "notificationInboxV2": {
+   "elements": {
+    "pageInfo": {
+     "endCursor": "cursor-1",
+     "hasNextPage": true
+    },
+    "edges": [
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n1",
+       "title": "u/alice replied to your comment in r/golang",
+       "body": "preview one",
+       "deeplinkUrl": "https://www.reddit.com/r/golang/comments/a1/first_post/c1/?context=3",
+       "sentAt": "2026-10-01T19:00:00.000000+0000",
+       "readAt": null,
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": {
+        "__typename": "Comment",
+        "id": "t1_c1",
+        "score": 1,
+        "isRemoved": false,
+        "voteState": "NONE",
+        "isScoreHidden": false,
+        "createdAt": "2026-10-01T08:00:00.000000+0000",
+        "content": {
+         "preview": "preview one"
+        },
+        "authorInfo": {
+         "id": "t2_alice",
+         "displayName": "alice"
+        }
+       },
+       "context": {
+        "__typename": "CommentInboxNotificationContext",
+        "messageType": "COMMENT_REPLY",
+        "comment": {
+         "id": "t1_c1",
+         "parent": {
+          "id": "t1_parent"
+         }
+        }
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n2",
+       "title": "u/bob replied to your post in r/golang",
+       "body": "preview two",
+       "deeplinkUrl": "https://www.reddit.com/r/golang/comments/a1/first_post/c2/",
+       "sentAt": "2026-10-01T18:00:00.000000+0000",
+       "readAt": "2026-10-02T08:00:00.000000+0000",
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": {
+        "__typename": "Comment",
+        "id": "t1_c2",
+        "score": 1,
+        "isRemoved": false,
+        "voteState": "NONE",
+        "isScoreHidden": false,
+        "createdAt": "2026-10-01T08:00:00.000000+0000",
+        "content": {
+         "preview": "preview two"
+        },
+        "authorInfo": {
+         "id": "t2_bob",
+         "displayName": "bob"
+        }
+       },
+       "context": {
+        "__typename": "PostInboxNotificationContext",
+        "messageType": "POST_REPLY",
+        "post": {
+         "__typename": "SubredditPost",
+         "id": "t3_a1",
+         "title": "First post",
+         "thumbnail": null
+        }
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n3",
+       "title": "u/carol mentioned you in r/rust",
+       "body": "preview three",
+       "deeplinkUrl": "https://www.reddit.com/r/rust/comments/b1/second_post/c3/",
+       "sentAt": "2026-10-01T17:00:00.000000+0000",
+       "readAt": null,
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": {
+        "__typename": "Comment",
+        "id": "t1_c3",
+        "score": 1,
+        "isRemoved": false,
+        "voteState": "NONE",
+        "isScoreHidden": false,
+        "createdAt": "2026-10-01T08:00:00.000000+0000",
+        "content": {
+         "preview": "preview three"
+        },
+        "authorInfo": {
+         "id": "t2_carol",
+         "displayName": "carol"
+        }
+       },
+       "context": {
+        "__typename": "CommentInboxNotificationContext",
+        "messageType": "USERNAME_MENTION",
+        "comment": {
+         "id": "t1_c3",
+         "parent": {
+          "id": "t1_parent"
+         }
+        }
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n4",
+       "title": "u/dave replied to your comment in r/adultplace",
+       "body": "preview four",
+       "deeplinkUrl": "https://www.reddit.com/r/adultplace/comments/x1/adult_post/c4/",
+       "sentAt": "2026-10-01T16:00:00.000000+0000",
+       "readAt": null,
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": {
+        "__typename": "Comment",
+        "id": "t1_c4",
+        "score": 1,
+        "isRemoved": false,
+        "voteState": "NONE",
+        "isScoreHidden": false,
+        "createdAt": "2026-10-01T08:00:00.000000+0000",
+        "content": {
+         "preview": "preview four"
+        },
+        "authorInfo": {
+         "id": "t2_dave",
+         "displayName": "dave"
+        }
+       },
+       "context": {
+        "__typename": "CommentInboxNotificationContext",
+        "messageType": "COMMENT_REPLY",
+        "comment": {
+         "id": "t1_c4",
+         "parent": {
+          "id": "t1_parent"
+         }
+        }
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n5",
+       "title": "u/erin replied to your post in r/golang",
+       "body": "preview five",
+       "deeplinkUrl": "https://www.reddit.com/r/golang/comments/gone/deleted_post/c5/",
+       "sentAt": "2026-10-01T15:00:00.000000+0000",
+       "readAt": null,
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": {
+        "__typename": "Comment",
+        "id": "t1_c5",
+        "score": 1,
+        "isRemoved": false,
+        "voteState": "NONE",
+        "isScoreHidden": false,
+        "createdAt": "2026-10-01T08:00:00.000000+0000",
+        "content": {
+         "preview": "preview five"
+        },
+        "authorInfo": {
+         "id": "t2_erin",
+         "displayName": "erin"
+        }
+       },
+       "context": {
+        "__typename": "PostInboxNotificationContext",
+        "messageType": "POST_REPLY",
+        "post": {
+         "__typename": "DeletedSubredditPost",
+         "id": "t3_gone",
+         "title": "Deleted post",
+         "thumbnail": null
+        }
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n6",
+       "title": "u/frank replied to your comment",
+       "body": "preview six",
+       "deeplinkUrl": "https://www.reddit.com/notifications",
+       "sentAt": "2026-10-01T14:00:00.000000+0000",
+       "readAt": null,
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": {
+        "__typename": "Comment",
+        "id": "t1_c6",
+        "score": 1,
+        "isRemoved": false,
+        "voteState": "NONE",
+        "isScoreHidden": false,
+        "createdAt": "2026-10-01T08:00:00.000000+0000",
+        "content": {
+         "preview": "preview six"
+        },
+        "authorInfo": {
+         "id": "t2_frank",
+         "displayName": "frank"
+        }
+       },
+       "context": {
+        "__typename": "CommentInboxNotificationContext",
+        "messageType": "COMMENT_REPLY",
+        "comment": {
+         "id": "t1_c6",
+         "parent": {
+          "id": "t1_parent"
+         }
+        }
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n7",
+       "title": "New modmail in r/golang",
+       "body": "New message from u/grace",
+       "deeplinkUrl": "https://mod.reddit.com/mail/all/abc",
+       "sentAt": "2026-10-01T13:00:00.000000+0000",
+       "readAt": "2026-10-02T08:00:00.000000+0000",
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": null,
+       "context": {
+        "__typename": "BasicInboxNotificationContext",
+        "messageType": "MODERATED_SR_NEW_MODMAIL"
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxNotificationV2",
+       "id": "n8",
+       "title": "Your post received an award",
+       "body": "Someone liked it",
+       "deeplinkUrl": "https://www.reddit.com/notifications",
+       "sentAt": "2026-10-01T12:00:00.000000+0000",
+       "readAt": "2026-10-02T08:00:00.000000+0000",
+       "viewedAt": null,
+       "avatar": {
+        "url": "https://example.com/avatar.png",
+        "isNsfw": false
+       },
+       "groupContext": null,
+       "actions": [
+        "DELETE"
+       ],
+       "comment": null,
+       "context": {
+        "__typename": "AwardReceivedInboxNotificationContext",
+        "messageType": "AWARD_RECEIVED",
+        "awarding": {
+         "id": "aw1",
+         "award": {
+          "id": "award_1"
+         },
+         "awarderInfo": null,
+         "target": {
+          "__typename": "SubredditPost",
+          "permalink": "/r/golang/comments/a1/first_post/",
+          "title": "First post"
+         }
+        }
+       }
+      }
+     },
+     {
+      "node": {
+       "__typename": "InboxBannerNotification",
+       "id": "banner1",
+       "notificationName": "promo",
+       "titleText": {
+        "text": "Try this",
+        "colorHex": null
+       },
+       "linkUrl": "https://example.com/promo"
+      }
+     }
+    ]
+   }
+  }
+ }
+}

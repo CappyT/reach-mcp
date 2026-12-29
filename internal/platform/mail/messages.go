@@ -115,7 +115,7 @@ func (a *Adapter) getMessages(ctx context.Context, c *call, in messagesIn) (mess
 
 func newMessage(e mail.Email, boxes mailboxIndex, offset, bodyCut int) Message {
 	text, links, stalwartCut := readBody(e)
-	rest := skipRunes(text, offset)
+	rest := tools.Skip(text, offset)
 	shown, cut := tools.Cut(rest, bodyCut)
 	m := Message{
 		Item:            newItem(e, boxes),
@@ -169,13 +169,4 @@ func bodyParts(e mail.Email, parts []mail.BodyPart, contentType string) (joined 
 		cut = cut || v.IsTruncated
 	}
 	return strings.Join(values, "\n\n"), n, cut
-}
-
-// skipRunes returns s without its first n characters.
-func skipRunes(s string, n int) string {
-	for ; n > 0 && s != ""; n-- {
-		_, size := utf8.DecodeRuneInString(s)
-		s = s[size:]
-	}
-	return s
 }

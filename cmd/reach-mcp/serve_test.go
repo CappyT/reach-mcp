@@ -24,12 +24,18 @@ const e2eToken = "e2e-client-token"
 
 // readTools are the Reddit tools of the read Toolset.
 var readTools = []string{
+	"reddit_get_comment_stats",
 	"reddit_get_comments",
 	"reddit_get_feed",
+	"reddit_get_inbox",
+	"reddit_get_post_requirements",
 	"reddit_get_post_stats",
 	"reddit_get_posts",
 	"reddit_get_subreddit",
 	"reddit_get_user",
+	"reddit_get_user_comments",
+	"reddit_get_wiki",
+	"reddit_list_subscriptions",
 	"reddit_search",
 }
 
@@ -190,7 +196,7 @@ func TestServeAnswersHealthzAndRefusesNoToken(t *testing.T) {
 	}
 }
 
-func TestServeListsTheSixReadToolsWithTypedSchemas(t *testing.T) {
+func TestServeListsTheReadToolsWithTypedSchemas(t *testing.T) {
 	h := startServe(t)
 	h.importJDoe42(t)
 	res, err := h.connect(t).ListTools(t.Context(), nil)

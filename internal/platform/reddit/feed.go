@@ -2,6 +2,7 @@ package reddit
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/CappyT/go-reddit/feeds"
@@ -98,7 +99,11 @@ func (a *Adapter) getFeed(ctx context.Context, c *call, in feedIn) (feedOut, err
 		if err != nil {
 			return feedOut{}, err
 		}
-		full, err := a.hydrate(ctx, c, page.Items)
+		ids := make([]string, len(page.Items))
+		for i, s := range page.Items {
+			ids[i] = s.ID
+		}
+		full, err := a.hydrate(ctx, c, ids)
 		if err != nil {
 			return feedOut{}, err
 		}
@@ -182,17 +187,14 @@ func feedOperation(in feedIn) (string, feedFunc) {
 	}
 }
 
-// hydrate fetches the full posts of a feed page, keyed by id. Ids the server
-// does not return, and deleted or unavailable posts, are absent.
-func (a *Adapter) hydrate(ctx context.Context, c *call, items []model.PostSummary) (map[string]Post, error) {
-	full := make(map[string]Post, len(items))
-	if len(items) == 0 {
+// hydrate fetches the full posts of ids, keyed by id. Ids the server does not
+// return, and deleted or unavailable posts, are absent.
+func (a *Adapter) hydrate(ctx context.Context, c *call, ids []string) (map[string]Post, error) {
+	full := make(map[string]Post, len(ids))
+	if len(ids) == 0 {
 		return full, nil
 	}
-	ids := make([]string, len(items))
-	for i, s := range items {
-		ids[i] = s.ID
-	}
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
 	var got []model.Post
 	err := c.do(ctx, "PostsByIds", func(ctx context.Context, gc *gql.Client) (err error) {
 		got, err = posts.ByIDs(ctx, gc, ids...)
@@ -207,6 +209,13 @@ func (a *Adapter) hydrate(ctx context.Context, c *call, items []model.PostSummar
 		}
 	}
 	return full, nil
+}
+
+// hiddenPost reports whether a call without include_nsfw leaves out the
+// content under post id: the post is NSFW, or hydrate did not return it.
+func hiddenPost(full map[string]Post, id string) bool {
+	p, ok := full[id]
+	return !ok || p.NSFW
 }
 
 // fromSummary builds the item of a post that hydration did not return, with

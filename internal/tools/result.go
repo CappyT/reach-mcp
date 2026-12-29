@@ -69,6 +69,15 @@ func Cut(s string, n int) (string, bool) {
 	return s[:i], true
 }
 
+// Skip returns s without its first n characters.
+func Skip(s string, n int) string {
+	for ; n > 0 && s != ""; n-- {
+		_, size := utf8.DecodeRuneInString(s)
+		s = s[size:]
+	}
+	return s
+}
+
 // errBadPageToken is the cause of every refused page token.
 var errBadPageToken = errors.New("bad page token")
 

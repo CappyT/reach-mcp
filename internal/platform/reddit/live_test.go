@@ -150,4 +150,26 @@ func TestLive(t *testing.T) {
 	// profile needs include_nsfw.
 	call("reddit_get_user", map[string]any{"name": account, "include_nsfw": true}, &raw)
 	call("reddit_get_user", map[string]any{"name": "spez"}, &raw)
+
+	call("reddit_get_inbox", map[string]any{"include_nsfw": true}, &raw)
+	call("reddit_list_subscriptions", nil, &raw)
+	call("reddit_get_post_requirements", map[string]any{"subreddit": "homeassistant"}, &raw)
+
+	var own userCommentsOut
+	call("reddit_get_user_comments", map[string]any{"name": account, "include_nsfw": true}, &own)
+	if len(own.Comments) > 0 {
+		var stats CommentStats
+		call("reddit_get_comment_stats", map[string]any{"id": own.Comments[0].ID, "include_nsfw": true}, &stats)
+	}
+
+	var index, first, second wikiOut
+	call("reddit_get_wiki", map[string]any{"subreddit": "linux"}, &index)
+	if len(index.Pages) == 0 {
+		t.Fatal("the wiki of r/linux lists no page")
+	}
+	call("reddit_get_wiki", map[string]any{"subreddit": "linux", "page": "faq"}, &first)
+	if first.NextOffset == 0 {
+		t.Fatal("the page faq of r/linux has no second part")
+	}
+	call("reddit_get_wiki", map[string]any{"subreddit": "linux", "page": "faq", "offset": first.NextOffset}, &second)
 }

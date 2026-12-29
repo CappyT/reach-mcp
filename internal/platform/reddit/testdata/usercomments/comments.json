@@ -1,0 +1,5 @@
+{"data":{"commentsByIds":[
+  {"__typename":"Comment","id":"t1_c1","permalink":"/r/golang/comments/a1/first_post/c1/",
+    "content":{"markdown":"the **full** comment one","preview":"preview one"},"authorInfo":{"__typename":"Redditor","name":"alice"}},
+  {"__typename":"DeletedComment","id":"t1_c2"}
+]}}

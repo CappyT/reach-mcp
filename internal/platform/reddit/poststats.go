@@ -3,6 +3,7 @@ package reddit
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/CappyT/go-reddit/awards"
 	"github.com/CappyT/go-reddit/gql"
@@ -45,7 +46,7 @@ type Rank struct {
 	Of   int64 `json:"of" reddit:"PostRank.NumPosts"`
 }
 
-// CountryShare is the share of the views from one country.
+// CountryShare is the share of the views from one country, 0 to 100.
 type CountryShare struct {
 	Country string  `json:"country" reddit:"GeoSplit.Data.CountryCode"`
 	Percent float64 `json:"percent" reddit:"GeoSplit.Data.Percent"`
@@ -68,7 +69,7 @@ type TrendPoint struct {
 
 func (a *Adapter) postStatsTool() server.Tool {
 	return addTool(a, "reddit_get_post_stats",
-		"Get the analytics of one of the Account's own posts: views, unique viewers, shares, upvote ratio, rank and views by country. A null counter is not computed by Reddit. List the Account's posts with reddit_get_feed source user.",
+		"Get the analytics of one of the Account's own posts: views, unique viewers, shares, upvote ratio, rank and views by country. A null counter is not computed by Reddit, and the time series of an old post are empty. List the Account's posts with reddit_get_feed source user.",
 		nil, getPostStats)
 }
 
@@ -88,7 +89,8 @@ func getPostStats(ctx context.Context, c *call, in postStatsIn) (PostStats, erro
 	if cs.Post != nil && cs.Post.IsNsfw && !c.nsfw {
 		return PostStats{}, &tools.Error{Code: tools.CodeNotFound, Msg: fmt.Sprintf("post %q not found", id)}
 	}
-	if cs.Stats == nil {
+	// For a post of another author Reddit sends stats with every counter null.
+	if cs.Stats == nil || cs.Post != nil && !cs.Post.IsOwnPost {
 		return PostStats{}, &tools.Error{Code: tools.CodeUnavailable, Msg: fmt.Sprintf("reddit has no analytics of post %q for account %q; it gives them only to the author", id, c.account)}
 	}
 	return newPostStats(id, cs, in.IncludeTrends), nil
@@ -104,7 +106,7 @@ func newPostStats(id string, cs *awards.CreatorStats, trends bool) PostStats {
 		LinkCopies:    statTotal(s.ShareCopyCountTotals),
 		SubredditRank: newRank(s.SubredditPostRank),
 		ProfileRank:   newRank(s.ProfilePostRank),
-		Countries:     []CountryShare{},
+		Countries:     countryShares(s.ViewsByGeo),
 	}
 	if p := cs.Post; p != nil {
 		out.Title = p.Title
@@ -115,10 +117,7 @@ func newPostStats(id string, cs *awards.CreatorStats, trends bool) PostStats {
 		out.NumComments = p.CommentCount.Int64()
 	}
 	if g := s.ViewsByGeo; g != nil {
-		for _, d := range g.Data {
-			out.Countries = append(out.Countries, CountryShare{Country: d.CountryCode, Percent: d.Percent})
-		}
-		out.OtherPercent = g.OtherPercent
+		out.OtherPercent = percent(g.OtherPercent)
 	}
 	if trends {
 		out.Trends = &Trends{
@@ -130,6 +129,23 @@ func newPostStats(id string, cs *awards.CreatorStats, trends bool) PostStats {
 		}
 	}
 	return out
+}
+
+func countryShares(g *model.GeoSplit) []CountryShare {
+	out := []CountryShare{}
+	if g == nil {
+		return out
+	}
+	for _, d := range g.Data {
+		out = append(out, CountryShare{Country: d.CountryCode, Percent: percent(d.Percent)})
+	}
+	return out
+}
+
+// percent turns the fraction that Reddit sends into a percentage with two
+// decimals.
+func percent(fraction float64) float64 {
+	return math.Round(fraction*10000) / 100
 }
 
 // statTotal returns nil for a counter that Reddit marks as not available, so
