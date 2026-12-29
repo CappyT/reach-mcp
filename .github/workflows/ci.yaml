@@ -23,20 +23,23 @@ jobs:
           GOJMAP_DEPLOY_KEY: ${{ secrets.GOJMAP_DEPLOY_KEY }}
           GOAMAZON_DEPLOY_KEY: ${{ secrets.GOAMAZON_DEPLOY_KEY }}
           GOLINKEDIN_DEPLOY_KEY: ${{ secrets.GOLINKEDIN_DEPLOY_KEY }}
+          GOINSTAGRAM_DEPLOY_KEY: ${{ secrets.GOINSTAGRAM_DEPLOY_KEY }}
         run: |
           install -m 0700 -d ~/.ssh
           printf '%s\n' "$GOREDDIT_DEPLOY_KEY" > ~/.ssh/goreddit_key
           printf '%s\n' "$GOJMAP_DEPLOY_KEY" > ~/.ssh/gojmap_key
           printf '%s\n' "$GOAMAZON_DEPLOY_KEY" > ~/.ssh/goamazon_key
           printf '%s\n' "$GOLINKEDIN_DEPLOY_KEY" > ~/.ssh/golinkedin_key
-          chmod 0600 ~/.ssh/goreddit_key ~/.ssh/gojmap_key ~/.ssh/goamazon_key ~/.ssh/golinkedin_key
+          printf '%s\n' "$GOINSTAGRAM_DEPLOY_KEY" > ~/.ssh/goinstagram_key
+          chmod 0600 ~/.ssh/goreddit_key ~/.ssh/gojmap_key ~/.ssh/goamazon_key ~/.ssh/golinkedin_key ~/.ssh/goinstagram_key
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
           # one host alias per repo: GitHub binds a session to the first deploy key it accepts
-          printf 'Host github-goreddit github-gojmap github-goamazon github-golinkedin\n  HostName github.com\n  User git\n  IdentitiesOnly yes\n  HostKeyAlias github.com\nHost github-goreddit\n  IdentityFile ~/.ssh/goreddit_key\nHost github-gojmap\n  IdentityFile ~/.ssh/gojmap_key\nHost github-goamazon\n  IdentityFile ~/.ssh/goamazon_key\nHost github-golinkedin\n  IdentityFile ~/.ssh/golinkedin_key\n' > ~/.ssh/config
+          printf 'Host github-goreddit github-gojmap github-goamazon github-golinkedin github-goinstagram\n  HostName github.com\n  User git\n  IdentitiesOnly yes\n  HostKeyAlias github.com\nHost github-goreddit\n  IdentityFile ~/.ssh/goreddit_key\nHost github-gojmap\n  IdentityFile ~/.ssh/gojmap_key\nHost github-goamazon\n  IdentityFile ~/.ssh/goamazon_key\nHost github-golinkedin\n  IdentityFile ~/.ssh/golinkedin_key\nHost github-goinstagram\n  IdentityFile ~/.ssh/goinstagram_key\n' > ~/.ssh/config
           git config --global url."git@github-goreddit:CappyT/go-reddit".insteadOf "https://github.com/CappyT/go-reddit"
           git config --global url."git@github-gojmap:CappyT/go-jmap".insteadOf "https://github.com/CappyT/go-jmap"
           git config --global url."git@github-goamazon:CappyT/go-amazon".insteadOf "https://github.com/CappyT/go-amazon"
           git config --global url."git@github-golinkedin:CappyT/go-linkedin".insteadOf "https://github.com/CappyT/go-linkedin"
+          git config --global url."git@github-goinstagram:CappyT/go-instagram".insteadOf "https://github.com/CappyT/go-instagram"
           echo "GOPRIVATE=github.com/CappyT/*" >> "$GITHUB_ENV"
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
@@ -64,6 +67,7 @@ jobs:
           GOJMAP_DEPLOY_KEY: ${{ secrets.GOJMAP_DEPLOY_KEY }}
           GOAMAZON_DEPLOY_KEY: ${{ secrets.GOAMAZON_DEPLOY_KEY }}
           GOLINKEDIN_DEPLOY_KEY: ${{ secrets.GOLINKEDIN_DEPLOY_KEY }}
+          GOINSTAGRAM_DEPLOY_KEY: ${{ secrets.GOINSTAGRAM_DEPLOY_KEY }}
         with:
           context: .
           push: true
@@ -73,3 +77,4 @@ jobs:
             gojmap_key=GOJMAP_DEPLOY_KEY
             goamazon_key=GOAMAZON_DEPLOY_KEY
             golinkedin_key=GOLINKEDIN_DEPLOY_KEY
+            goinstagram_key=GOINSTAGRAM_DEPLOY_KEY
