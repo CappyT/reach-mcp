@@ -11,10 +11,12 @@ import (
 	"syscall"
 	"time"
 
+	golinkedin "github.com/CappyT/go-linkedin"
 	greddit "github.com/CappyT/go-reddit"
 
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/platform/amazon"
+	"github.com/CappyT/reach-mcp/internal/platform/linkedin"
 	"github.com/CappyT/reach-mcp/internal/platform/mail"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit"
 	"github.com/CappyT/reach-mcp/internal/server"
@@ -24,11 +26,13 @@ import (
 // shutdownGrace is how long SIGTERM waits for the requests in flight.
 const shutdownGrace = 20 * time.Second
 
-// serveDeps holds what tests replace: the log destination, the Reddit
-// endpoints, the environment, and a hook that learns the bound MCP address.
+// serveDeps holds what tests replace: the log destination, the Reddit and
+// LinkedIn endpoints, the environment, and a hook that learns the bound MCP
+// address.
 type serveDeps struct {
-	logOut     io.Writer
-	redditOpts []greddit.Option
+	logOut       io.Writer
+	redditOpts   []greddit.Option
+	linkedinOpts []golinkedin.Option
 	// getenv reads the API key variables of the mail Accounts. A nil getenv
 	// selects os.Getenv.
 	getenv func(string) string
@@ -65,8 +69,12 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	if err != nil {
 		return fmt.Errorf("reddit: %w", err)
 	}
-	toolList := adapter.Tools()
-	admins := map[string]server.AccountAdmin{"reddit": sessions}
+	linkedinSessions, err := linkedin.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.linkedinOpts...)
+	if err != nil {
+		return fmt.Errorf("linkedin: %w", err)
+	}
+	toolList := append(adapter.Tools(), linkedin.NewAdapter(linkedinSessions, cfg.Limits, logger).Tools()...)
+	admins := map[string]server.AccountAdmin{"reddit": sessions, "linkedin": linkedinSessions}
 	if mailAdapter != nil {
 		toolList = append(toolList, mailAdapter.Tools()...)
 		admins["mail"] = mailAdapter
