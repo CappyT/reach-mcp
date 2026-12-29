@@ -122,10 +122,14 @@ const maxMaskedQuota = 10000
 var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true}
 
 var (
-	clientName = regexp.MustCompile(`^[a-z0-9-]+$`)
-	sha256Hex  = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	envName    = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+	label     = regexp.MustCompile(`^[a-z0-9-]+$`)
+	sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	envName   = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 )
+
+// ValidLabel reports whether name can name a Client, or an Account that the
+// Owner labels freely.
+func ValidLabel(name string) bool { return label.MatchString(name) }
 
 // Parse reads one YAML document and validates it.
 func Parse(r io.Reader) (*Config, error) {
@@ -162,7 +166,7 @@ func (c *Config) validate() error {
 	names := map[string]bool{}
 	digests := map[string]string{}
 	for i, cl := range c.Clients {
-		if !clientName.MatchString(cl.Name) {
+		if !ValidLabel(cl.Name) {
 			return fmt.Errorf("clients[%d]: name %q does not match [a-z0-9-]+", i, cl.Name)
 		}
 		if names[cl.Name] {
@@ -221,7 +225,7 @@ func (a Amazon) validate() error {
 	names := map[string]bool{}
 	marketplaces := map[string]string{}
 	for i, ac := range a.Accounts {
-		if !clientName.MatchString(ac.Name) {
+		if !ValidLabel(ac.Name) {
 			return fmt.Errorf("accounts[%d]: name %q does not match [a-z0-9-]+", i, ac.Name)
 		}
 		if names[ac.Name] {
@@ -257,7 +261,7 @@ func (m Mail) validate() error {
 	addresses := map[string]bool{}
 	envs := map[string]bool{}
 	for i, a := range m.Accounts {
-		if !clientName.MatchString(a.Name) {
+		if !ValidLabel(a.Name) {
 			return fmt.Errorf("accounts[%d]: name %q does not match [a-z0-9-]+", i, a.Name)
 		}
 		if names[a.Name] {
