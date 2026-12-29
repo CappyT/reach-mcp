@@ -40,7 +40,7 @@ type CodeError = tools.Error
 type Sessions struct {
 	client *reddit.Client
 	db     *store.DB
-	state  *store.PlatformState
+	state  *store.PlatformState[rstore.State]
 	logger *slog.Logger
 	secret func(...string)
 	now    func() time.Time
@@ -59,7 +59,7 @@ type Sessions struct {
 func NewSessions(db *store.DB, logger *slog.Logger, secret func(...string), opts ...reddit.Option) (*Sessions, error) {
 	s := &Sessions{
 		db:      db,
-		state:   db.PlatformState(platform),
+		state:   store.NewPlatformState[rstore.State](db, platform),
 		logger:  logger,
 		secret:  secret,
 		now:     time.Now,
