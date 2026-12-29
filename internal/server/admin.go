@@ -122,18 +122,28 @@ func (a *admin) importAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *admin) listAccounts(w http.ResponseWriter, r *http.Request) {
+	out, platform, err := ListAccounts(r.Context(), a.platforms)
+	if err != nil {
+		a.logger.LogAttrs(r.Context(), slog.LevelError, "account list failed",
+			slog.String("platform", platform), slog.String("error", err.Error()))
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// ListAccounts returns the Accounts of all platforms, sorted by Platform. On
+// an error it also returns the Platform that failed.
+func ListAccounts(ctx context.Context, platforms map[string]AccountAdmin) ([]Account, string, error) {
 	out := []Account{}
-	for _, platform := range slices.Sorted(maps.Keys(a.platforms)) {
-		accounts, err := a.platforms[platform].ListAccounts(r.Context())
+	for _, platform := range slices.Sorted(maps.Keys(platforms)) {
+		accounts, err := platforms[platform].ListAccounts(ctx)
 		if err != nil {
-			a.logger.LogAttrs(r.Context(), slog.LevelError, "account list failed",
-				slog.String("platform", platform), slog.String("error", err.Error()))
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, platform, err
 		}
 		out = append(out, accounts...)
 	}
-	writeJSON(w, http.StatusOK, out)
+	return out, "", nil
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {

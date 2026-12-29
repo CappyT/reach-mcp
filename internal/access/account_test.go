@@ -47,3 +47,13 @@ func TestResolveAccount(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveAccountAsksWhichOfSeveral(t *testing.T) {
+	g := NewGrant(config.Client{Name: "local", Accounts: []config.AccountRef{
+		{Platform: "reddit", Name: "JDoe42"}, {Platform: "reddit", Name: "Alt"},
+	}})
+	_, err := g.ResolveAccount("reddit", "")
+	if want := "invalid_argument: account is required on platform reddit: one of JDoe42, Alt"; err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}

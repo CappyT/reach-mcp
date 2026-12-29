@@ -24,10 +24,14 @@ const (
 const usage = `usage: reach-mcp <command> [flags]
 
 commands:
-  serve                                         run the MCP server
+  local                                         run the MCP server for one user, over stdin and stdout
+  serve                                         run the MCP server for many clients, over HTTP
   account import <platform> --account <name>    import an Account from a session cookie
   account list                                  list the stored Accounts
   token hash                                    print the SHA-256 digest of a token read from stdin
+
+The account commands talk to a running "serve". With --local they work on the
+accounts of "local", and no server has to run.
 
 Run "reach-mcp <command> -h" for the flags of a command.
 `
@@ -40,15 +44,25 @@ type serveOptions struct {
 	LogLevel    slog.Level
 }
 
+type localOptions struct {
+	Dir      string
+	Config   string
+	LogLevel slog.Level
+}
+
 type accountImportOptions struct {
 	Platform    string
 	Account     string
 	CookieFile  string
 	AdminSocket string
+	Local       bool
+	Dir         string
 }
 
 type accountListOptions struct {
 	AdminSocket string
+	Local       bool
+	Dir         string
 }
 
 func main() {
@@ -73,6 +87,12 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(out, usage)
 		return nil
+	case "local":
+		o, err := parseLocal(rest, errOut)
+		if err != nil {
+			return err
+		}
+		return runLocal(ctx, o, os.Stdin, out, serveDeps{logOut: errOut})
 	case "serve":
 		o, err := parseServe(rest, errOut)
 		if err != nil {
@@ -99,16 +119,46 @@ func runAccount(ctx context.Context, args []string, in io.Reader, out, errOut io
 		if err != nil {
 			return err
 		}
+		if o.Local {
+			return runLocalImport(ctx, o, in, out, serveDeps{logOut: errOut})
+		}
 		return runAccountImport(ctx, o, in, out)
 	case "list":
 		o, err := parseAccountList(rest, errOut)
 		if err != nil {
 			return err
 		}
+		if o.Local {
+			return runLocalList(ctx, o, out, serveDeps{logOut: errOut})
+		}
 		return runAccountList(ctx, o, out)
 	default:
 		return fmt.Errorf("account: unknown subcommand %q (want import or list)", sub)
 	}
+}
+
+func parseLocal(args []string, errOut io.Writer) (localOptions, error) {
+	var o localOptions
+	fs := newFlagSet("local", errOut)
+	dirFlag(fs, &o.Dir)
+	fs.StringVar(&o.Config, "config", "", "path of the config file (default: config.yaml in --dir, if it exists)")
+	fs.TextVar(&o.LogLevel, "log-level", slog.LevelInfo, "lowest log level: debug, info, warn or error")
+	if err := fs.Parse(args); err != nil {
+		return o, err
+	}
+	if fs.NArg() != 0 {
+		return o, fmt.Errorf("local: unexpected arguments %q", fs.Args())
+	}
+	return o, nil
+}
+
+func dirFlag(fs *flag.FlagSet, dir *string) {
+	fs.StringVar(dir, "dir", "", "directory of the local accounts (default: reach-mcp in the config directory of the user)")
+}
+
+func localFlags(fs *flag.FlagSet, local *bool, dir *string) {
+	fs.BoolVar(local, "local", false, "work on the local accounts, without a running server")
+	dirFlag(fs, dir)
 }
 
 func parseServe(args []string, errOut io.Writer) (serveOptions, error) {
@@ -134,6 +184,7 @@ func parseAccountImport(args []string, errOut io.Writer) (accountImportOptions, 
 	fs.StringVar(&o.Account, "account", "", "Account name on the Platform (required)")
 	fs.StringVar(&o.CookieFile, "cookie-file", "", "file that holds the session cookie (default: stdin)")
 	fs.StringVar(&o.AdminSocket, "admin-socket", defaultAdminSocket, "path of the admin Unix socket")
+	localFlags(fs, &o.Local, &o.Dir)
 	positional, err := parseInterleaved(fs, args)
 	if err != nil {
 		return o, err
@@ -152,6 +203,7 @@ func parseAccountList(args []string, errOut io.Writer) (accountListOptions, erro
 	var o accountListOptions
 	fs := newFlagSet("account list", errOut)
 	fs.StringVar(&o.AdminSocket, "admin-socket", defaultAdminSocket, "path of the admin Unix socket")
+	localFlags(fs, &o.Local, &o.Dir)
 	if err := fs.Parse(args); err != nil {
 		return o, err
 	}

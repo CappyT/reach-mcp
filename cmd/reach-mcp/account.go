@@ -26,23 +26,31 @@ func adminClient(socket string) *http.Client {
 	}}
 }
 
-func runAccountImport(ctx context.Context, o accountImportOptions, in io.Reader, out io.Writer) error {
-	src := in
-	if o.CookieFile != "" {
-		f, err := os.Open(o.CookieFile)
+// readCookie returns the cookie from file, or from in when file is empty.
+func readCookie(file string, in io.Reader) (string, error) {
+	if file != "" {
+		f, err := os.Open(file)
 		if err != nil {
-			return fmt.Errorf("account import: %w", err)
+			return "", fmt.Errorf("account import: %w", err)
 		}
 		defer f.Close()
-		src = f
+		in = f
 	}
-	raw, err := io.ReadAll(src)
+	raw, err := io.ReadAll(in)
 	if err != nil {
-		return fmt.Errorf("account import: read cookie: %w", err)
+		return "", fmt.Errorf("account import: read cookie: %w", err)
 	}
 	cookie := strings.TrimSpace(string(raw))
 	if cookie == "" {
-		return errors.New("account import: the cookie is empty")
+		return "", errors.New("account import: the cookie is empty")
+	}
+	return cookie, nil
+}
+
+func runAccountImport(ctx context.Context, o accountImportOptions, in io.Reader, out io.Writer) error {
+	cookie, err := readCookie(o.CookieFile, in)
+	if err != nil {
+		return err
 	}
 	u := adminBaseURL + "/accounts/" + url.PathEscape(o.Platform) + "/" + url.PathEscape(o.Account)
 	body, err := adminCall(ctx, o.AdminSocket, http.MethodPost, u, strings.NewReader(cookie))

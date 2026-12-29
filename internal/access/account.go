@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/CappyT/reach-mcp/internal/config"
+	"github.com/CappyT/reach-mcp/internal/tools"
 )
 
 // ErrOutsideGrant prefixes every refusal of a call that the Client's grant
@@ -53,6 +55,9 @@ func (g *Grant) ResolveAccount(platform, requested string) (string, error) {
 	}
 	if len(names) == 1 {
 		return names[0], nil
+	}
+	if len(names) > 1 {
+		return "", tools.Invalid(fmt.Sprintf("account is required on platform %s: one of %s", platform, strings.Join(names, ", ")))
 	}
 	return "", fmt.Errorf("%w: no account on platform %s", ErrOutsideGrant, platform)
 }
