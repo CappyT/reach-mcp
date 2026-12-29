@@ -1,8 +1,8 @@
 # reach-mcp
 
-A self-hosted MCP server that lets AI agents use your Reddit, LinkedIn, Instagram and email accounts, and search Amazon.
+An MCP server that lets AI agents use your Reddit, LinkedIn, Instagram and email accounts, and search Amazon.
 
-It is one Go binary with a SQLite file. Each MCP client gets its own token, and you choose which accounts and tools it can use.
+It runs on your own computer. Your accounts stay there, and it talks directly to each platform. You can also [host it](#host-it-for-several-clients) for several clients.
 
 Reddit, LinkedIn and Instagram work through the session cookies of your browser, on unofficial APIs. They can break without notice, and a platform can restrict an account that it sees as automated. The server limits the request rate of each account.
 
@@ -18,9 +18,69 @@ Reddit, LinkedIn and Instagram work through the session cookies of your browser,
 
 All tools are read-only, except two mail tools that create and disable masked email addresses.
 
-## Quick start
+## Use it on your computer
 
-Write a `config.yaml` as shown in [Config](#config), then run the image:
+You need Docker. The image is for amd64 only. To add reach-mcp to Claude Code:
+
+```sh
+claude mcp add --scope user reach -- \
+  docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.8.0 local
+```
+
+For Claude Desktop, add this to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "reach": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "-v", "reach-mcp:/home/nonroot", "ghcr.io/cappyt/reach-mcp:v0.8.0", "local"]
+    }
+  }
+}
+```
+
+The client starts and stops the server. Amazon search works at once, and the other tools appear when you add an account.
+
+### Add an account
+
+Log in from a private browser window, copy the cookies into a file, then close the window without logging out. If reach-mcp and your browser share a session, one of them can lose it.
+
+```sh
+docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.8.0 \
+  account import reddit --account JDoe42 --local < cookie
+```
+
+| Platform | `--account` | Content of the cookie file |
+| --- | --- | --- |
+| `reddit` | your username | value of `reddit_session` |
+| `linkedin` | a name you choose | value of `li_at` |
+| `instagram` | a name you choose | `sessionid=...; csrftoken=...; ds_user_id=...; mid=...` |
+
+Delete the file and restart the MCP client to see the new tools. If you import new cookies for an account that is already there, no restart is needed.
+
+To see your accounts, run the same command with `account list --local`. If one has `dead_since`, the platform rejected its session: import new cookies.
+
+The cookies are in the Docker volume `reach-mcp`. They are not encrypted, so anyone who can use Docker on your computer can read them. `docker volume rm reach-mcp` deletes them.
+
+You can open several sessions of your client at once: they share the accounts. The request rate is limited per session, so many busy sessions send more requests.
+
+### Add a mailbox
+
+Mail works with a [Stalwart](https://stalw.art) server. Write a `config.yaml` with only the `mail` section of the [example](#config), and set `MAIL_API_KEY` to the API key of the mailbox. If you already added the server, remove it with `claude mcp remove --scope user reach`. Then add it with these options:
+
+```sh
+claude mcp add --scope user reach -e MAIL_API_KEY="$MAIL_API_KEY" -- \
+  docker run --rm -i -e MAIL_API_KEY -v reach-mcp:/home/nonroot \
+  -v "$PWD/config.yaml:/config.yaml:ro,z" \
+  ghcr.io/cappyt/reach-mcp:v0.8.0 local --config /config.yaml
+```
+
+The local server can read mail. The tools that manage masked addresses need the hosted server.
+
+## Host it for several clients
+
+`serve` is an HTTP server that runs all the time. Each MCP client gets its own token, and you choose which accounts and tools it can use. Write a `config.yaml` as shown in [Config](#config), then:
 
 ```sh
 mkdir data
@@ -31,42 +91,28 @@ docker run -d --name reach-mcp \
   -v ./config.yaml:/etc/reach-mcp/config.yaml:ro,Z \
   -v ./data:/data:Z \
   --tmpfs /run/reach-mcp:mode=1777 \
-  ghcr.io/cappyt/reach-mcp:v0.7.0 serve
+  ghcr.io/cappyt/reach-mcp:v0.8.0 serve
 ```
 
-Leave out `MAIL_API_KEY` if the config has no `mail` section. The image is for amd64 only.
-
-The MCP endpoint is `http://localhost:8080/mcp`, and `/healthz` is the health check. The server has no TLS: keep it on a private network or behind a reverse proxy.
-
-To connect Claude Code:
+Leave out `MAIL_API_KEY` if the config has no `mail` section. The MCP endpoint is `http://localhost:8080/mcp`, and `/healthz` is the health check. The server has no TLS: keep it on a private network or behind a reverse proxy.
 
 ```sh
 claude mcp add --transport http reach http://localhost:8080/mcp \
   --header "Authorization: Bearer $(cat token)"
 ```
 
-## Build
-
-The platform libraries (`go-reddit`, `go-linkedin`, `go-instagram`, `go-jmap` and `go-amazon`, all under `CappyT`) are private Go modules. Without access to them you cannot build the server: use the image.
+Import cookies while the server runs, with the same [cookie files](#add-an-account):
 
 ```sh
-export GOPRIVATE='github.com/CappyT/*'
-go build ./cmd/reach-mcp
-go test -race ./...
+docker exec -i reach-mcp /reach-mcp account import reddit --account JDoe42 < cookie
+docker exec reach-mcp /reach-mcp account list
 ```
 
-The Docker build takes one read-only deploy key per library:
-
-```sh
-docker build -t reach-mcp \
-  --secret id=goreddit_key,src=keys/go-reddit \
-  --secret id=golinkedin_key,src=keys/go-linkedin \
-  --secret id=goinstagram_key,src=keys/go-instagram \
-  --secret id=gojmap_key,src=keys/go-jmap \
-  --secret id=goamazon_key,src=keys/go-amazon .
-```
+If a mail account has `dead_since`, replace the API key and restart the server.
 
 ## Config
+
+The hosted server needs this file. The local server uses only `mail`, `amazon` and `limits`, and works without a file.
 
 ```yaml
 # Optional. A mailbox on a Stalwart server, read over JMAP.
@@ -115,25 +161,37 @@ Make a token for each client and put its hash in `token_sha256`:
 
 ```sh
 openssl rand -base64 32 | tr -d '\n' > token
-docker run --rm -i ghcr.io/cappyt/reach-mcp:v0.7.0 token hash < token
+docker run --rm -i ghcr.io/cappyt/reach-mcp:v0.8.0 token hash < token
 ```
 
 The server reads the config only at start. Restart it after a change.
 
-## Add accounts
+## Build
 
-Mail and Amazon need only the config. For the other platforms, import the cookies while the server runs:
+The platform libraries (`go-reddit`, `go-linkedin`, `go-instagram`, `go-jmap` and `go-amazon`, all under `CappyT`) are private Go modules. Without access to them you cannot build the server: use the image.
 
 ```sh
-docker exec -i reach-mcp /reach-mcp account import reddit --account JDoe42 < cookie
+export GOPRIVATE='github.com/CappyT/*'
+go build ./cmd/reach-mcp
+go test -race ./...
 ```
 
-| Platform | `--account` | Content of the cookie file |
-| --- | --- | --- |
-| `reddit` | your username | value of `reddit_session` |
-| `linkedin` | a name you choose | value of `li_at` |
-| `instagram` | a name you choose | `sessionid=...; csrftoken=...; ds_user_id=...; mid=...` |
+To use your build in place of the image, run `reach-mcp local`:
 
-Log in from a private browser window, copy the cookies, then close the window without logging out. If the server and your browser share a session, one of them can lose it.
+```sh
+claude mcp add --scope user reach -- "$PWD/reach-mcp" local
+./reach-mcp account import reddit --account JDoe42 --local < cookie
+```
 
-`docker exec reach-mcp /reach-mcp account list` shows the accounts. If one has `dead_since`, the platform rejected its session: import new cookies. For a mail account, replace the API key and restart the server.
+It builds for Linux, macOS and Windows. Accounts and an optional `config.yaml` are in `~/.config/reach-mcp` on Linux, `~/Library/Application Support/reach-mcp` on macOS and `%LocalAppData%\reach-mcp` on Windows. On Linux and macOS only your user can read the accounts. On Windows they have the permissions of the folder they are in.
+
+The Docker build takes one read-only deploy key per library:
+
+```sh
+docker build -t reach-mcp \
+  --secret id=goreddit_key,src=keys/go-reddit \
+  --secret id=golinkedin_key,src=keys/go-linkedin \
+  --secret id=goinstagram_key,src=keys/go-instagram \
+  --secret id=gojmap_key,src=keys/go-jmap \
+  --secret id=goamazon_key,src=keys/go-amazon .
+```
