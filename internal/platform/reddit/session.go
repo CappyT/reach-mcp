@@ -16,6 +16,7 @@ import (
 	"github.com/CappyT/go-reddit/auth"
 	"github.com/CappyT/go-reddit/gql"
 	rstore "github.com/CappyT/go-reddit/store"
+	"github.com/CappyT/go-reddit/transport"
 
 	"github.com/CappyT/reach-mcp/internal/store"
 	"github.com/CappyT/reach-mcp/internal/tools"
@@ -64,9 +65,14 @@ func NewSessions(db *store.DB, logger *slog.Logger, secret func(...string), opts
 		now:     time.Now,
 		imports: make(map[string]uint64),
 	}
+	// Reddit sends machine translations in place of the original text unless the
+	// app turns them off.
+	profile := transport.DefaultProfile()
+	profile.Translations = "disabled"
 	client, err := reddit.New(append([]reddit.Option{
 		reddit.WithStore(secretStore{Store: s.state, secret: secret}),
 		reddit.WithLogger(logger),
+		reddit.WithProfile(profile),
 	}, opts...)...)
 	if err != nil {
 		return nil, err

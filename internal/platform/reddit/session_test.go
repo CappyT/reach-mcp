@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CappyT/go-reddit"
 	"github.com/CappyT/go-reddit/auth"
 	"github.com/CappyT/go-reddit/gql"
 	"github.com/CappyT/go-reddit/users"
@@ -246,3 +247,30 @@ func TestDeviceIdentityIsRegisteredAsSecret(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestsAskForTheOriginalText(t *testing.T) {
+	h := newHarness(t)
+	var got string
+	opts := h.fake.Options()
+	hc := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if v := r.Header.Get("X-APOLLO-OPERATION-NAME"); v != "" {
+			got = r.Header.Get("X-Reddit-Translations")
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	s, err := NewSessions(h.db, slog.New(slog.DiscardHandler), func(...string) {}, append(opts, reddit.WithHTTPClient(hc))...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.fake.SetCookieUser("cookie", "JDoe42")
+	if _, err := s.ImportAccount(t.Context(), "JDoe42", "cookie"); err != nil {
+		t.Fatal(err)
+	}
+	if got != "disabled" {
+		t.Errorf("X-Reddit-Translations = %q, want disabled", got)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
