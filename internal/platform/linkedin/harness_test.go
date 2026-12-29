@@ -1,0 +1,230 @@
+package linkedin
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	golinkedin "github.com/CappyT/go-linkedin"
+
+	"github.com/CappyT/reach-mcp/internal/config"
+	"github.com/CappyT/reach-mcp/internal/server"
+	"github.com/CappyT/reach-mcp/internal/store"
+)
+
+const (
+	testAccount = "main"
+	testCookie  = "fake-li-at-value"
+	// ownID is the member of testdata/me.json.
+	ownID = "ACoAAFAKE000000000000000000000000000001"
+)
+
+// The query ids of go-linkedin that the tests answer.
+const (
+	qMe = "voyagerIdentityDashProfiles.7186fe864099dc0343c4b65e736363e9"
+)
+
+// reply is one answer of the fake LinkedIn.
+type reply struct {
+	status int
+	header http.Header
+	body   string
+}
+
+// The refusals of LinkedIn.
+var (
+	expired     = reply{status: 302, header: http.Header{"Location": {"/voyager/api/graphql"}, "Set-Cookie": {"li_at=delete me; Max-Age=0"}}}
+	challenge   = reply{status: 302, header: http.Header{"Location": {"https://www.linkedin.com/checkpoint/challenge/fake"}}}
+	denied      = reply{status: 999}
+	tooMany     = reply{status: 429, header: http.Header{"Retry-After": {"120"}}}
+	serverError = reply{status: 503}
+)
+
+// fixture answers with a file of testdata/. Each pair of edits replaces a text
+// that the file holds.
+func fixture(t *testing.T, name string, edits ...string) reply {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(b)
+	for i := 0; i < len(edits); i += 2 {
+		if !strings.Contains(body, edits[i]) {
+			t.Fatalf("%s does not hold %q", name, edits[i])
+		}
+		body = strings.ReplaceAll(body, edits[i], edits[i+1])
+	}
+	return reply{status: 200, body: body}
+}
+
+// request is one request that reached the fake LinkedIn.
+type request struct {
+	queryID string
+	// variables is the raw value of the query string.
+	variables string
+	cookie    string
+}
+
+// fakeLinkedIn is the RoundTripper behind the go-linkedin client. It answers
+// by queryId and records the requests.
+type fakeLinkedIn struct {
+	t *testing.T
+
+	mu       sync.Mutex
+	replies  map[string][]reply
+	requests []request
+}
+
+// on answers queryID with replies in order, and repeats the last one.
+func (f *fakeLinkedIn) on(queryID string, replies ...reply) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.replies[queryID] = replies
+}
+
+func (f *fakeLinkedIn) sent() []request {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]request(nil), f.requests...)
+}
+
+func (f *fakeLinkedIn) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	req := request{queryID: r.URL.Query().Get("queryId"), cookie: r.Header.Get("Cookie")}
+	for pair := range strings.SplitSeq(r.URL.RawQuery, "&") {
+		if v, ok := strings.CutPrefix(pair, "variables="); ok {
+			req.variables = v
+		}
+	}
+	f.requests = append(f.requests, req)
+	left := f.replies[req.queryID]
+	if len(left) == 0 {
+		f.t.Errorf("unexpected request %s", req.queryID)
+		left = []reply{serverError}
+	}
+	if len(left) > 1 {
+		f.replies[req.queryID] = left[1:]
+	}
+	header := left[0].header
+	if header == nil {
+		header = http.Header{}
+	}
+	return &http.Response{StatusCode: left[0].status, Header: header, Body: io.NopCloser(strings.NewReader(left[0].body)), Request: r}, nil
+}
+
+// fakeClock moves only when a test or a budget wait moves it.
+type fakeClock struct {
+	mu    sync.Mutex
+	now   time.Time
+	slept time.Duration
+	// onSleep, when not nil, runs during each wait.
+	onSleep func()
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) Sleep(_ context.Context, d time.Duration) error {
+	if c.onSleep != nil {
+		c.onSleep()
+	}
+	c.Advance(d)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.slept += d
+	return nil
+}
+
+func (c *fakeClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+type harness struct {
+	fake  *fakeLinkedIn
+	clock *fakeClock
+	path  string
+	logs  *bytes.Buffer
+	s     *Sessions
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	return newHarnessWith(t, config.DefaultLimits)
+}
+
+func newHarnessWith(t *testing.T, limits config.Limits) *harness {
+	t.Helper()
+	h := &harness{
+		fake:  &fakeLinkedIn{t: t, replies: map[string][]reply{}},
+		clock: &fakeClock{now: time.Date(2026, 12, 29, 10, 3, 0, 0, time.UTC)},
+		path:  filepath.Join(t.TempDir(), "reach.db"),
+		logs:  &bytes.Buffer{},
+	}
+	db, err := store.Open(t.Context(), h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	redactor := server.NewRedactor()
+	logger := slog.New(redactor.Handler(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	h.s, err = NewSessions(db, limits, logger, redactor.Add, h.clock, golinkedin.WithHTTPClient(&http.Client{Transport: h.fake}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.fake.on(qMe, fixture(t, "me.json"))
+	return h
+}
+
+// imported stores testAccount and gives its throttle bucket back the token.
+func (h *harness) imported(t *testing.T) {
+	t.Helper()
+	if _, err := h.s.ImportAccount(t.Context(), testAccount, testCookie); err != nil {
+		t.Fatal(err)
+	}
+	h.clock.Advance(time.Minute)
+}
+
+// sentBy returns how many requests fn sends.
+func (h *harness) sentBy(fn func()) int {
+	before := len(h.fake.sent())
+	fn()
+	return len(h.fake.sent()) - before
+}
+
+func (h *harness) dead(t *testing.T) bool {
+	t.Helper()
+	since, err := h.s.status.DeadSince(t.Context(), testAccount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return !since.IsZero()
+}
+
+// exec runs a statement on the database file through a second connection.
+func (h *harness) exec(t *testing.T, stmt string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+h.path+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.ExecContext(t.Context(), stmt); err != nil {
+		t.Fatal(err)
+	}
+}
