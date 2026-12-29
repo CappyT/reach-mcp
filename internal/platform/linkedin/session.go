@@ -86,11 +86,11 @@ func (s *Sessions) session(ctx context.Context, account string) (*golinkedin.Ses
 		return nil, err
 	}
 	if !since.IsZero() {
-		return nil, needsImport(fmt.Sprintf("linkedin account %q needs a new cookie import", account), nil)
+		return nil, tools.NeedsImport(fmt.Sprintf("linkedin account %q needs a new cookie import", account), nil)
 	}
 	sess, err := s.client.Use(ctx, account)
 	if err != nil {
-		return nil, needsImport(fmt.Sprintf("linkedin account %q is not imported", account), err)
+		return nil, tools.NeedsImport(fmt.Sprintf("linkedin account %q is not imported", account), err)
 	}
 	return sess, nil
 }
@@ -104,13 +104,9 @@ func (s *Sessions) refused(ctx context.Context, account string, gen uint64, err 
 		return &tools.Error{Code: tools.CodeUpstream, Msg: "linkedin session replaced during the call; retry", Err: err}
 	}
 	if reason == reasonChallenge {
-		return needsImport(fmt.Sprintf("linkedin asks for a verification of account %q: the Owner completes it in a browser and imports the cookie again", account), err)
+		return tools.NeedsImport(fmt.Sprintf("linkedin asks for a verification of account %q: the Owner completes it in a browser and imports the cookie again", account), err)
 	}
-	return needsImport(fmt.Sprintf("linkedin account %q needs a new cookie import", account), err)
-}
-
-func needsImport(msg string, err error) error {
-	return &tools.Error{Code: tools.CodeNeedsImport, Msg: msg, Err: err}
+	return tools.NeedsImport(fmt.Sprintf("linkedin account %q needs a new cookie import", account), err)
 }
 
 const (

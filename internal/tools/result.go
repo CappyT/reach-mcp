@@ -8,6 +8,7 @@ import (
 	"errors"
 	"math"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -56,6 +57,11 @@ func Invalid(msg string) error {
 	return &Error{Code: CodeInvalidArgument, Msg: msg}
 }
 
+// NeedsImport is the refusal of a call for an Account without a live session.
+func NeedsImport(msg string, err error) error {
+	return &Error{Code: CodeNeedsImport, Msg: msg, Err: err}
+}
+
 // Cut returns s cut to at most n characters, and whether it cut anything. It
 // never splits a UTF-8 sequence.
 func Cut(s string, n int) (string, bool) {
@@ -77,6 +83,14 @@ func Skip(s string, n int) string {
 		s = s[size:]
 	}
 	return s
+}
+
+// TimeString formats t as RFC 3339 UTC, or "" when unset.
+func TimeString(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }
 
 // Percent turns a fraction into a percentage with two decimals.

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
 	golinkedin "github.com/CappyT/go-linkedin"
 
@@ -76,21 +75,5 @@ func importError(ctx context.Context, err error) error {
 
 // ListAccounts implements server.AccountAdmin.
 func (s *Sessions) ListAccounts(ctx context.Context) ([]server.Account, error) {
-	var saveFailedAt *time.Time
-	if at := s.state.SaveFailedAt(); !at.IsZero() {
-		saveFailedAt = new(at)
-	}
-	var out []server.Account
-	for _, name := range s.client.Accounts(ctx) {
-		since, err := s.status.DeadSince(ctx, name)
-		if err != nil {
-			return nil, err
-		}
-		a := server.Account{Platform: platform, Name: name, SaveFailedAt: saveFailedAt}
-		if !since.IsZero() {
-			a.DeadSince = new(since)
-		}
-		out = append(out, a)
-	}
-	return out, nil
+	return s.status.Accounts(ctx, s.client.Accounts(ctx), s.state.SaveFailedAt())
 }

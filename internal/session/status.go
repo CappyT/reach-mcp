@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/store"
 	"github.com/CappyT/reach-mcp/internal/tools"
 )
@@ -40,6 +41,28 @@ func (s *Status) DeadSince(ctx context.Context, account string) (time.Time, erro
 		return time.Time{}, &tools.Error{Code: tools.CodeInternal, Msg: "account state not readable", Err: err}
 	}
 	return since, nil
+}
+
+// Accounts returns the list entries of names. saveFailedAt is the time of the
+// last failed save of the session state, or the zero time.
+func (s *Status) Accounts(ctx context.Context, names []string, saveFailedAt time.Time) ([]server.Account, error) {
+	var failed *time.Time
+	if !saveFailedAt.IsZero() {
+		failed = new(saveFailedAt)
+	}
+	var out []server.Account
+	for _, name := range names {
+		since, err := s.DeadSince(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		a := server.Account{Platform: s.platform, Name: name, SaveFailedAt: failed}
+		if !since.IsZero() {
+			a.DeadSince = new(since)
+		}
+		out = append(out, a)
+	}
+	return out, nil
 }
 
 // Generation returns the import count of account. A caller reads it before it

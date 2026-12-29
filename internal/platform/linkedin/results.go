@@ -2,7 +2,6 @@ package linkedin
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/CappyT/go-linkedin/model"
 	"github.com/CappyT/go-linkedin/profile"
@@ -129,14 +128,6 @@ type Certification struct {
 	Period
 }
 
-// timeString formats t as RFC 3339 UTC, or "" when unset.
-func timeString(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.UTC().Format(time.RFC3339)
-}
-
 func newAuthor(a model.Actor) Author {
 	return Author{Name: a.Name, Headline: a.Headline, URL: a.URL, ProfileID: a.ProfileID}
 }
@@ -162,7 +153,7 @@ func newPostFields(p model.Post, bodyCut int) PostFields {
 		Context:       p.Header,
 		Text:          text,
 		TextTruncated: cut,
-		PublishedAt:   timeString(p.PublishedAt),
+		PublishedAt:   tools.TimeString(p.PublishedAt),
 		Media:         newMedia(p.Media),
 		Reactions:     p.Reactions,
 		Comments:      p.Comments,
@@ -197,7 +188,7 @@ func newCommentFields(c social.Comment, bodyCut int) CommentFields {
 		ByPostAuthor:  c.ByPostAuthor,
 		Text:          text,
 		TextTruncated: cut,
-		CreatedAt:     timeString(c.CreatedAt),
+		CreatedAt:     tools.TimeString(c.CreatedAt),
 		Edited:        c.Edited,
 		Pinned:        c.Pinned,
 		Reactions:     c.Reactions,

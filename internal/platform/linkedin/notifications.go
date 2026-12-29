@@ -57,7 +57,7 @@ func getNotifications(ctx context.Context, c *call, in notificationsIn) (notific
 		out.UnseenCount = &page.Unseen
 	}
 	for _, n := range page.Notifications {
-		item := Notification{Type: n.Type, PublishedAt: timeString(n.PublishedAt), Read: n.Read, URL: n.URL}
+		item := Notification{Type: n.Type, PublishedAt: tools.TimeString(n.PublishedAt), Read: n.Read, URL: n.URL}
 		item.Text, item.TextTruncated = tools.Cut(n.Text, c.a.limits.BodyCut)
 		out.Notifications = append(out.Notifications, item)
 	}
