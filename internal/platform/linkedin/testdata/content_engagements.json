@@ -1,0 +1,184 @@
+{
+ "data": {
+  "premiumDashLibraViewByTargetEntity": {
+   "elements": [
+    {
+     "card": [
+      {
+       "components": [
+        {
+         "leiaComponent": {
+          "summary": {
+           "keyMetrics": {
+            "items": [
+             {
+              "description": {
+               "text": "Engagements"
+              },
+              "title": {
+               "text": "1,001"
+              }
+             }
+            ]
+           }
+          }
+         }
+        },
+        {},
+        {
+         "leiaComponent": {
+          "dataSeriesModule": {
+           "dataSeries": [
+            {
+             "points": [
+              {
+               "yValue": 12.0,
+               "xValue": "Day 3"
+              },
+              {
+               "yValue": 14.0,
+               "xValue": "Day 5"
+              },
+              {
+               "yValue": 16.0,
+               "xValue": "Day 7"
+              }
+             ]
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "entityUrn": "urn:li:fsd_libraCard:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,CREATOR_ANALYTICS-CREATOR_CONTENT_ANALYTICS-LINE_CHART_CONTENT)",
+       "title": {
+        "text": "Fake text 8"
+       }
+      },
+      {
+       "components": [
+        {
+         "leiaComponent": {
+          "summary": {
+           "detail": {
+            "ctaList": {
+             "items": [
+              {
+               "title": "Reactions",
+               "text": "1,009"
+              },
+              {
+               "title": "Comments",
+               "text": "1,010"
+              },
+              {
+               "title": "Reposts",
+               "text": "1,011"
+              },
+              {
+               "title": "Saves",
+               "text": "1,012"
+              },
+              {
+               "title": "Sends on LinkedIn",
+               "text": "1,013"
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       ],
+       "entityUrn": "urn:li:fsd_libraCard:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,CREATOR_ANALYTICS-CREATOR_CONTENT_ANALYTICS-ENGAGEMENT_TOTALS)",
+       "title": {
+        "text": "Fake text 14"
+       }
+      },
+      {
+       "components": [
+        {
+         "leiaComponent": {
+          "analyticsObjectList": {
+           "items": [
+            {
+             "content": {
+              "analyticsMiniUpdateItem": {
+               "ctaItem": {
+                "primaryText": {
+                 "text": "View analytics"
+                },
+                "title": "1,015",
+                "text": "Fake text 16"
+               },
+               "miniUpdate": {
+                "metadata": {
+                 "backendUrn": "urn:li:activity:7001000000000000000"
+                },
+                "entityUrn": "urn:li:fsd_miniUpdate:(urn:li:activity:7001000000000000000,CREATOR_POST_PERFORMANCE)",
+                "socialActivityCounts": {
+                 "urn": "urn:li:activity:7001000000000000000",
+                 "numComments": 27,
+                 "reactionTypeCounts": [
+                  {
+                   "reactionType": "LIKE",
+                   "count": 28
+                  },
+                  {
+                   "reactionType": "ENTERTAINMENT",
+                   "count": 29
+                  }
+                 ],
+                 "entityUrn": "urn:li:fsd_socialActivityCounts:urn:li:activity:7001000000000000000",
+                 "numLikes": 30,
+                 "liked": false
+                },
+                "commentary": {
+                 "commentaryText": {
+                  "text": "Fake text 21"
+                 },
+                 "image": {
+                  "attributes": [
+                   {
+                    "detailData": {
+                     "vectorImage": {}
+                    }
+                   }
+                  ]
+                 },
+                 "navigationContext": {}
+                }
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "entityUrn": "urn:li:fsd_libraCard:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,CREATOR_ANALYTICS-CREATOR_CONTENT_ANALYTICS-TOP_PERFORMING_POSTS)",
+       "subtitle": {
+        "text": "Fake text 25"
+       },
+       "title": {
+        "text": "Fake text 26"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "errors": [
+  {
+   "path": [
+    "fake"
+   ],
+   "extensions": {
+    "classification": "DataFetchingException"
+   },
+   "message": "fake message"
+  }
+ ]
+}

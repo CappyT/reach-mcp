@@ -170,5 +170,7 @@ func (a *Adapter) Tools() []server.Tool {
 		a.memberPostsTool(),
 		a.searchTool(),
 		a.notificationsTool(),
+		a.postStatsTool(),
+		a.contentStatsTool(),
 	}
 }
