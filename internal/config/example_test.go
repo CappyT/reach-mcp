@@ -46,6 +46,9 @@ func TestREADMEExampleParses(t *testing.T) {
 	if got := c.Clients[0]; got.Name != "claude-code" || !slices.Contains(got.Accounts, AccountRef{Platform: "amazon", Name: "it"}) {
 		t.Errorf("client %s accounts = %v, want amazon/it", got.Name, got.Accounts)
 	}
+	if got := c.Clients[0]; !slices.Contains(got.Accounts, AccountRef{Platform: "linkedin", Name: "jane-doe"}) {
+		t.Errorf("client %s accounts = %v, want linkedin/jane-doe", got.Name, got.Accounts)
+	}
 	if c.Limits != DefaultLimits {
 		t.Errorf("limits = %+v, want the defaults %+v", c.Limits, DefaultLimits)
 	}
