@@ -1,0 +1,35 @@
+{
+ "data": {
+  "premiumDashAnalyticsViewByAnalyticsEntity": {
+   "elements": [
+    {
+     "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsView:(POST_SUMMARY,urn:li:activity:7001000000000000000)",
+     "title": {
+      "text": "Fake text 1"
+     },
+     "sections": [
+      {
+       "card": [
+        {
+         "component": {},
+         "entityUrn": "urn:li:fsd_edgeInsightsAnalyticsCard:(POST_SUMMARY,urn:li:activity:7001000000000000000,ANALYTICS,DUMMY,UNKNOWN_EXCEPTION)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "errors": [
+  {
+   "path": [
+    "fake"
+   ],
+   "extensions": {
+    "classification": "DataFetchingException"
+   },
+   "message": "fake message"
+  }
+ ]
+}

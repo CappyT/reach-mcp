@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -30,7 +31,18 @@ const (
 
 // The query ids of go-linkedin that the tests answer.
 const (
-	qMe = "voyagerIdentityDashProfiles.7186fe864099dc0343c4b65e736363e9"
+	qMe            = "voyagerIdentityDashProfiles.7186fe864099dc0343c4b65e736363e9"
+	qProfile       = "voyagerIdentityDashProfiles.1adcc390339f2f37e7c8904f6f52a164"
+	qLookup        = "voyagerIdentityDashProfiles.c373419325b0571f409fac35a93e7353"
+	qMemberPosts   = "voyagerFeedDashProfileUpdates.5cc799b7ff273219b7fa9e21c08978a1"
+	qFeed          = "voyagerFeedDashMainFeed.8a3a2fc70646e2b7462e79e23cee3935"
+	qPost          = "voyagerFeedDashUpdates.5f0daf4e88c68281f1fac9d328bc386e"
+	qComments      = "voyagerSocialDashComments.59bca422f480a4cc0ce56ccd81181488"
+	qSearch        = "voyagerSearchDashClusters.c2c5d4b012c05a6a94396191208d45f6"
+	qNotifications = "voyagerIdentityDashNotificationCards.1a1ca07d1f7a6e1033fd88d5fd2da611"
+	qAnalytics     = "voyagerPremiumDashAnalyticsView.ab97af23a48cbec73287fea91750a096"
+	qBreakdown     = "voyagerPremiumDashAnalyticsCard.2e915719976e3a1fa7e71749f9812c4f"
+	qContent       = "voyagerPremiumDashLibraView.f007e183eb7acb47ad18eced7442c1eb"
 )
 
 // reply is one answer of the fake LinkedIn.
@@ -48,6 +60,12 @@ var (
 	tooMany     = reply{status: 429, header: http.Header{"Retry-After": {"120"}}}
 	serverError = reply{status: 503}
 )
+
+// graphQLError answers HTTP 200 without data, and with an error that has the
+// status of a service behind the endpoint.
+func graphQLError(status int) reply {
+	return reply{status: 200, body: fmt.Sprintf(`{"data":null,"errors":[{"message":"fake message","extensions":{"status":%d}}]}`, status)}
+}
 
 // fixture answers with a file of testdata/. Each pair of edits replaces a text
 // that the file holds.
@@ -161,6 +179,7 @@ type harness struct {
 	path  string
 	logs  *bytes.Buffer
 	s     *Sessions
+	a     *Adapter
 }
 
 func newHarness(t *testing.T) *harness {
@@ -187,6 +206,7 @@ func newHarnessWith(t *testing.T, limits config.Limits) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.a = NewAdapter(h.s, limits, logger)
 	h.fake.on(qMe, fixture(t, "me.json"))
 	return h
 }

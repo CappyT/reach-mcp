@@ -95,14 +95,11 @@ func (s *Sessions) session(ctx context.Context, account string) (*golinkedin.Ses
 	return sess, nil
 }
 
-// check marks account when err shows that LinkedIn refused its session. gen is
-// the import generation that the call began at. Any other error comes back
-// unchanged.
-func (s *Sessions) check(ctx context.Context, account string, gen uint64, err error) error {
+// refused marks account after LinkedIn refused its session with err, and
+// returns the error of the call. gen is the import generation that the call
+// began at.
+func (s *Sessions) refused(ctx context.Context, account string, gen uint64, err error) error {
 	reason := deadReason(err)
-	if reason == "" {
-		return err
-	}
 	if s.status.Reject(ctx, account, gen, reason, slog.Int("status", httpStatus(err))) {
 		return &tools.Error{Code: tools.CodeUpstream, Msg: "linkedin session replaced during the call; retry", Err: err}
 	}
