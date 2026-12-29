@@ -23,7 +23,7 @@ import (
 
 const platform = "reddit"
 
-// Error codes of the error convention in design.md.
+// The error codes that this package uses.
 const (
 	CodeNeedsImport = tools.CodeNeedsImport
 	CodeRateLimited = tools.CodeRateLimited
@@ -176,7 +176,7 @@ func needsImport(account string, err error) error {
 	return &CodeError{Code: CodeNeedsImport, Msg: fmt.Sprintf("reddit account %q needs a new cookie import", account), Err: err}
 }
 
-// deadReason names the predicate of design.md ("Dead sessions") that err
+// deadReason names the dead session predicate that err
 // matches, or returns "" when the session is not dead.
 func deadReason(err error) string {
 	// A 429 or 5xx body can carry NOT_AUTHENTICATED text; neither is a

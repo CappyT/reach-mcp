@@ -86,7 +86,7 @@ func (c *call) send(ctx context.Context, capability string, fn func(ctx context.
 	return err
 }
 
-// logCall writes the debug line of one request, for the tuning week to count
+// logCall writes the debug line of one request, to count
 // requests per window. It holds no message data.
 func (c *call) logCall(ctx context.Context, err error) {
 	if !c.a.logger.Enabled(ctx, slog.LevelDebug) {

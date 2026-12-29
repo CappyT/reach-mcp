@@ -41,7 +41,7 @@ func readsEntity(op string) bool {
 	return strings.HasPrefix(op, "profile.") || strings.HasPrefix(op, "social.")
 }
 
-// mapError holds the LinkedIn branches of the error table in design.md. It
+// mapError gives the LinkedIn errors their code of the tools package. It
 // returns nil for an error it does not know. A refused session and a rate limit
 // never reach it: call.do handles them.
 func (a *Adapter) mapError(ctx context.Context, account string, err error) error {

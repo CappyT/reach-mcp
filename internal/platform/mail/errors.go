@@ -59,7 +59,7 @@ func (a *Adapter) markRejected(ctx context.Context, ac *account) {
 	}
 }
 
-// mapError holds the mail branches of the error table in design.md. It
+// mapError gives the mail errors their code of the tools package. It
 // returns nil for an error it does not know. A 429 never reaches it: the
 // throttle turns it into a hold first.
 func (a *Adapter) mapError(_ context.Context, account string, err error) error {

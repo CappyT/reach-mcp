@@ -14,8 +14,7 @@ import (
 	"github.com/CappyT/reach-mcp/internal/tools"
 )
 
-// toolError gives the error of a tool call its code, as design.md ("Errors
-// and results") defines. The text never holds a response body.
+// toolError gives the error of a tool call its code. The text never holds a response body.
 func (a *Adapter) toolError(ctx context.Context, account string, err error) error {
 	return server.ToolError(ctx, a.logger, platform, account, err, a.mapError)
 }
