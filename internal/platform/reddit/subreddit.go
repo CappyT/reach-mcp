@@ -37,19 +37,9 @@ func (a *Adapter) subredditTool() server.Tool {
 }
 
 func getSubreddit(ctx context.Context, c *call, in subredditIn) (SubredditResult, error) {
-	var sub *model.Subreddit
-	err := c.do(ctx, "SubredditInfoByName", func(ctx context.Context, gc *gql.Client) (err error) {
-		sub, err = subreddits.Get(ctx, gc, in.Name)
-		return err
-	})
-	if un, ok := errors.AsType[*model.UnavailableError](err); ok {
-		return SubredditResult{}, c.unavailableSubreddit(ctx, in.Name, un)
-	}
+	sub, err := c.subreddit(ctx, in.Name)
 	if err != nil {
 		return SubredditResult{}, err
-	}
-	if sub.IsNsfw && !c.nsfw {
-		return SubredditResult{}, &tools.Error{Code: tools.CodeNotFound, Msg: fmt.Sprintf("subreddit %q not found", in.Name)}
 	}
 
 	var rules []model.SubredditRule
@@ -65,6 +55,26 @@ func getSubreddit(ctx context.Context, c *call, in subredditIn) (SubredditResult
 		out.Rules = append(out.Rules, Rule{Title: r.Name, Description: htmlBody(r.Content)})
 	}
 	return out, nil
+}
+
+// subreddit reads the community name. It fails for an unavailable one with the
+// reason, and for an NSFW one without include_nsfw with not_found.
+func (c *call) subreddit(ctx context.Context, name string) (*model.Subreddit, error) {
+	var sub *model.Subreddit
+	err := c.do(ctx, "SubredditInfoByName", func(ctx context.Context, gc *gql.Client) (err error) {
+		sub, err = subreddits.Get(ctx, gc, name)
+		return err
+	})
+	if un, ok := errors.AsType[*model.UnavailableError](err); ok {
+		return nil, c.unavailableSubreddit(ctx, name, un)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if sub.IsNsfw && !c.nsfw {
+		return nil, &tools.Error{Code: tools.CodeNotFound, Msg: fmt.Sprintf("subreddit %q not found", name)}
+	}
+	return sub, nil
 }
 
 // unavailableSubreddit asks Reddit why the community is unavailable. When that
