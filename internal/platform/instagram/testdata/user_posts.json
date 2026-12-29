@@ -1,0 +1,13 @@
+{"status": "ok", "num_results": 3, "more_available": true, "next_max_id": "cursor-2", "items": [
+  {"id": "1000_9001", "pk": 1000, "code": "AAAAAAAAAPo", "media_type": 2, "product_type": "clips", "taken_at": 1790000000, "video_duration": 12.6,
+   "like_count": 5, "comment_count": 3, "media_repost_count": 2, "play_count": 90, "ig_play_count": 80, "has_liked": true,
+   "video_versions": [{"url": "https://cdn.example.com/signed.mp4"}],
+   "caption": {"pk": "7", "text": "Fake reel"}, "user": {"pk": 9001, "username": "example.studio", "full_name": "Example Studio"}},
+  {"id": "1001_9001", "pk": 1001, "code": "AAAAAAAAAPp", "media_type": 8, "product_type": "carousel_container", "taken_at": 1790000000,
+   "like_count": 0, "comment_count": 0, "caption": null, "location": {"pk": 1, "name": "Fake place"}, "carousel_media_count": 2,
+   "carousel_media": [{"pk": 1, "media_type": 1, "usertags": {"in": [{"user": {"pk": 44, "username": "fake.friend"}}]}},
+     {"pk": 2, "media_type": 1, "usertags": {"in": [{"user": {"pk": 44, "username": "fake.friend"}}]}}],
+   "coauthor_producers": [{"pk": 45, "username": "fake.partner"}], "user": {"pk": 9001, "username": "example.studio"}},
+  {"id": "1002_9001", "pk": 1002, "code": "AAAAAAAAAPq", "media_type": 2, "product_type": "feed", "taken_at": 1790000000, "video_duration": 3,
+   "like_count": 7, "comment_count": 1, "view_count": 70, "like_and_view_counts_disabled": true, "user": {"pk": 9001, "username": "example.studio"}}
+]}

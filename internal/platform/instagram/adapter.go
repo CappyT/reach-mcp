@@ -156,6 +156,11 @@ func (p pageToken) next(minID, maxID string) string {
 // Tools returns every Instagram tool of this build.
 func (a *Adapter) Tools() []server.Tool {
 	return []server.Tool{
+		a.profileTool(),
+		a.userPostsTool(),
 		a.postTool(),
+		a.commentsTool(),
+		a.searchTool(),
+		a.notificationsTool(),
 	}
 }

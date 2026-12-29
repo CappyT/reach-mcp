@@ -1,0 +1,3 @@
+{"status": "ok", "num_results": 2, "has_more": true, "rank_token": "rank-1", "page_token": "page-2", "users": [
+  {"pk": "9001", "username": "example.studio", "full_name": "Example Studio", "is_verified": true, "follower_count": 120},
+  {"pk": "44", "username": "fake.friend", "full_name": "", "is_private": true}]}

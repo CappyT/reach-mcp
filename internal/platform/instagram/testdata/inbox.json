@@ -1,0 +1,8 @@
+{"status": "ok", "is_last_page": false, "next_max_id": "inbox-2", "pagination_first_record_timestamp": 1790000000.123456, "last_checked": 1790000000,
+ "priority_stories": [{"pk": "n1", "type": 1, "story_type": 1, "notif_name": "fake_like", "args": {
+   "rich_text": "{fake.friend|000000|1|user?id=44|x} and {fake.partner|000000|1|user?id=45|x} liked your post.",
+   "profile_id": 44, "profile_name": "fake.friend", "timestamp": 1790000000.5, "media": [{"id": "1000_9001", "image": "https://cdn.example.com/signed.jpg"}]}}],
+ "new_stories": [{"pk": "n2", "type": 1, "story_type": 12, "notif_name": "fake_comment", "args": {
+   "text": "fake.friend commented", "rich_text": "unused", "comment_id": 8, "comment_text": "Fake comment", "timestamp": 1790000000}}],
+ "old_stories": [{"pk": "n3", "type": 4, "story_type": 13, "notif_name": "fake_notice", "args": {"sub_text": "Fake notice", "timestamp": 1790000000}},
+   {"pk": "n4", "type": 4, "story_type": 13, "notif_name": "fake_empty"}]}

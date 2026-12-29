@@ -121,3 +121,44 @@ func TestCallsAreLoggedAtDebug(t *testing.T) {
 		}
 	}
 }
+
+func TestPageTokenOfAnotherToolOrQueryIsRefused(t *testing.T) {
+	h := newHarness(t)
+	h.imported(t)
+	h.fake.on(pPosts, fixture(t, "user_posts.json"))
+	h.fake.on(pAccounts, fixture(t, "search_accounts.json"))
+	h.fake.on(pComments, fixture(t, "comments.json"))
+	h.fake.on(pInbox, fixture(t, "inbox.json"))
+	first := func(tool string, args map[string]any) string {
+		t.Helper()
+		var page struct {
+			NextPageToken string `json:"next_page_token"`
+		}
+		h.result(t, tool, args, &page)
+		if page.NextPageToken == "" {
+			t.Fatalf("%s gives no page token", tool)
+		}
+		return page.NextPageToken
+	}
+	posts := first(userPostsTool, nil)
+	search := first(searchTool, map[string]any{"query": "fake", "type": "accounts"})
+	comments := first(commentsTool, map[string]any{"post": "1000"})
+	inbox := first(notificationsTool, nil)
+	for name, tc := range map[string]struct {
+		tool string
+		args map[string]any
+	}{
+		"posts of another user":        {userPostsTool, map[string]any{"user": "fake.friend", "page_token": posts}},
+		"posts with a token of search": {userPostsTool, map[string]any{"page_token": search}},
+		"another search text":          {searchTool, map[string]any{"query": "other", "type": "accounts", "page_token": search}},
+		"a hashtag search":             {searchTool, map[string]any{"query": "fake", "type": "hashtags", "page_token": search}},
+		"comments of another post":     {commentsTool, map[string]any{"post": "1001", "page_token": comments}},
+		"another comment order":        {commentsTool, map[string]any{"post": "1000", "sort": "recent", "page_token": comments}},
+		"replies":                      {commentsTool, map[string]any{"post": "1000", "comment_id": "8", "page_token": comments}},
+		"inbox with a token of posts":  {notificationsTool, map[string]any{"page_token": posts}},
+		"posts with a token of inbox":  {userPostsTool, map[string]any{"page_token": inbox}},
+		"a text that is no token":      {notificationsTool, map[string]any{"page_token": "fake"}},
+	} {
+		t.Run(name, func(t *testing.T) { h.refusedUnsent(t, tc.tool, tc.args) })
+	}
+}

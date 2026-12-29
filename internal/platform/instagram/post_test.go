@@ -31,4 +31,8 @@ func TestLongTextIsCut(t *testing.T) {
 	if p := newProfile(&model.User{Biography: "01234"}, 4); p.Bio != "0123" || !p.BioTruncated {
 		t.Errorf("profile = %+v", p)
 	}
+	n := newNotification(model.Notification{Args: &model.NotificationArgs{Text: "01234", CommentText: "01234"}}, false, 4)
+	if n.Text != "0123" || !n.TextTruncated || n.Comment != "0123" || !n.CommentTruncated {
+		t.Errorf("notification = %+v", n)
+	}
 }
