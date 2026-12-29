@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/CappyT/go-amazon v0.0.0-20261202200349-fc4f9a4acc51
 	github.com/CappyT/go-jmap v0.0.0-20261112044558-a636f6a34a70
-	github.com/CappyT/go-reddit v0.0.0-20261111134341-c0440f21a804
+	github.com/CappyT/go-reddit v0.0.0-20261229142306-6acd93947799
 	github.com/google/jsonschema-go v0.4.3
 	github.com/modelcontextprotocol/go-sdk v1.6.0
 	go.yaml.in/yaml/v3 v3.0.4

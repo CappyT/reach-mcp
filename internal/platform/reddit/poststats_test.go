@@ -20,9 +20,9 @@ const ownPostStats = `{"data":{
 		"shareAllCountTotals":{"totalCount":0,"availability":{"isAvailable":true}},
 		"shareCopyCountTotals":{"totalCount":0,"availability":{"availableAt":"2026-11-04T00:00:00.000000+0000","isAvailable":false}},
 		"viewCountTrends":{"data":[{"at":"2026-11-03T00:00:00.000000+0000","value":40}]},
-		"viewsByGeo":{"data":[{"countryCode":"IT","percent":12.5}],"otherPercent":87.5},
+		"viewsByGeo":{"data":[{"countryCode":"IT","percent":0.3289831109011456}],"otherPercent":0.6710168890988544},
 		"subredditPostRank":{"numericRank":3,"numPosts":40}},
-	"postInfoById":{"__typename":"SubredditPost","id":"t3_abc","title":"hello","isNsfw":false,
+	"postInfoById":{"__typename":"SubredditPost","id":"t3_abc","title":"hello","isNsfw":false,"isOwnPost":true,
 		"permalink":"/r/x/comments/abc/hello/","createdAt":"2026-11-02T23:00:00.000000+0000",
 		"score":18,"upvoteRatio":0.8,"commentCount":24}}}`
 
@@ -45,7 +45,7 @@ func TestPostStatsResult(t *testing.T) {
 		Score: 18, UpvoteRatio: 0.8, NumComments: 24,
 		Views: new(int64(900)), UniqueViewers: new(int64(700)), Shares: new(int64(0)),
 		SubredditRank: &Rank{Rank: 3, Of: 40},
-		Countries:     []CountryShare{{Country: "IT", Percent: 12.5}}, OtherPercent: 87.5,
+		Countries:     []CountryShare{{Country: "IT", Percent: 32.9}}, OtherPercent: 67.1,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("stats = %+v, want %+v", got, want)
@@ -71,7 +71,9 @@ func TestPostStatsTrends(t *testing.T) {
 }
 
 func TestPostStatsOfAnotherAuthor(t *testing.T) {
-	h := postStatsHarness(t, `{"data":{"postStatsById":null,"postInfoById":{"__typename":"SubredditPost","id":"t3_abc","title":"hello"}}}`)
+	h := postStatsHarness(t, `{"data":{
+		"postStatsById":{"__typename":"PostStats","id":"t3_abc","viewCountTotals":null,"viewsByGeo":null},
+		"postInfoById":{"__typename":"SubredditPost","id":"t3_abc","title":"hello","isOwnPost":false}}}`)
 	text := h.toolError(t, "reddit_get_post_stats", map[string]any{"id": "t3_abc"}, tools.CodeUnavailable)
 	if !strings.Contains(text, "only to the author") {
 		t.Errorf("text %q does not give the reason", text)
