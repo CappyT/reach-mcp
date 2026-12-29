@@ -27,6 +27,25 @@ func TestCut(t *testing.T) {
 	}
 }
 
+func TestSkip(t *testing.T) {
+	tests := []struct {
+		in   string
+		n    int
+		want string
+	}{
+		{"hello", 0, "hello"},
+		{"hello", 3, "lo"},
+		{"àèìòù", 2, "ìòù"},
+		{"hello", 5, ""},
+		{"hello", 9, ""},
+	}
+	for _, tc := range tests {
+		if got := Skip(tc.in, tc.n); got != tc.want {
+			t.Errorf("Skip(%q, %d) = %q, want %q", tc.in, tc.n, got, tc.want)
+		}
+	}
+}
+
 func TestPageTokenRoundTrip(t *testing.T) {
 	type page struct {
 		After string `json:"a"`
