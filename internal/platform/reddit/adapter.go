@@ -160,8 +160,14 @@ func (a *Adapter) Tools() []server.Tool {
 		a.postsTool(),
 		a.postStatsTool(),
 		a.commentsTool(),
+		a.commentStatsTool(),
 		a.subredditTool(),
+		a.requirementsTool(),
+		a.wikiTool(),
 		a.userTool(),
+		a.userCommentsTool(),
 		a.searchTool(),
+		a.inboxTool(),
+		a.subscriptionsTool(),
 	}
 }
