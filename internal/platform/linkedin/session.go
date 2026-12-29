@@ -38,6 +38,7 @@ const (
 // their traffic and stops it for an Account whose session LinkedIn refused.
 type Sessions struct {
 	client   *golinkedin.Client
+	opts     []golinkedin.Option
 	state    *store.PlatformState[lstore.State]
 	status   *session.Status
 	throttle *throttle.Throttle
@@ -57,11 +58,13 @@ func NewSessions(db *store.DB, limits config.Limits, logger *slog.Logger, secret
 		MaxWait:       limits.MaxWait,
 		IsRateLimited: isRateLimited,
 		WindowEnd:     holdEnd,
+		Holds:         db.Holds(platform),
 	}, clock)
 	if err != nil {
 		return nil, err
 	}
 	s := &Sessions{
+		opts:     opts,
 		state:    store.NewPlatformState[lstore.State](db, platform),
 		status:   session.New(db, platform, logger),
 		throttle: th,
@@ -69,13 +72,32 @@ func NewSessions(db *store.DB, limits config.Limits, logger *slog.Logger, secret
 		logger:   logger,
 		secret:   secret,
 	}
-	s.client, err = golinkedin.New(append([]golinkedin.Option{
-		golinkedin.WithStore(secretStore{Store: s.state, secret: secret}),
-	}, opts...)...)
-	if err != nil {
+	if err := s.connect(); err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+// connect builds the go-linkedin client on the stored state.
+func (s *Sessions) connect() error {
+	client, err := golinkedin.New(append([]golinkedin.Option{
+		golinkedin.WithStore(secretStore{Store: s.state, secret: s.secret}),
+	}, s.opts...)...)
+	if err != nil {
+		return err
+	}
+	s.client = client
+	return nil
+}
+
+// Reload takes over the state that another process saved. No other call on s
+// may run at the same time.
+func (s *Sessions) Reload(ctx context.Context) error {
+	changed, err := s.state.Changed(ctx)
+	if err != nil || !changed {
+		return err
+	}
+	return s.connect()
 }
 
 // session returns the Session of account and sends nothing to LinkedIn. A dead

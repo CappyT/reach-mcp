@@ -30,6 +30,15 @@ type Config struct {
 	// ends. err is the 429 error, for a Platform that sends the end in it. A
 	// 429 holds the Account until then.
 	WindowEnd func(now time.Time, err error) time.Time
+	// Holds, when not nil, shares the holds with other processes.
+	Holds Holds
+}
+
+// Holds keeps the end of the hold of each Account outside this process.
+type Holds interface {
+	// HoldUntil returns the zero time for an Account without a hold.
+	HoldUntil(ctx context.Context, account string) (time.Time, error)
+	SaveHold(ctx context.Context, account string, until time.Time) error
 }
 
 // ErrBudgetWait marks a call whose context ended while it waited for budget:
@@ -86,6 +95,13 @@ func New(cfg Config, clock Clock) (*Throttle, error) {
 // 429, Do holds the Account (see hold.go).
 func (t *Throttle) Do(ctx context.Context, name string, fn func(context.Context) error) error {
 	a := t.account(name)
+	if t.cfg.Holds != nil {
+		until, err := t.cfg.Holds.HoldUntil(ctx, name)
+		if err != nil {
+			return err
+		}
+		a.extend(until)
+	}
 	if err := a.held(t.clock.Now()); err != nil {
 		return err
 	}
@@ -94,7 +110,13 @@ func (t *Throttle) Do(ctx context.Context, name string, fn func(context.Context)
 	}
 	err := fn(ctx)
 	if err != nil && t.cfg.IsRateLimited(err) {
-		return a.hold(t.cfg.WindowEnd(t.clock.Now(), err), err)
+		until := t.cfg.WindowEnd(t.clock.Now(), err)
+		if t.cfg.Holds != nil {
+			if saveErr := t.cfg.Holds.SaveHold(context.WithoutCancel(ctx), name, until); saveErr != nil {
+				err = errors.Join(err, saveErr)
+			}
+		}
+		return a.hold(until, err)
 	}
 	return err
 }

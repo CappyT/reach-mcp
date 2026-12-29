@@ -37,6 +37,7 @@ func NewAdapter(sessions *Sessions, limits config.Limits, logger *slog.Logger, c
 		MaxWait:       limits.MaxWait,
 		IsRateLimited: IsRateLimited,
 		WindowEnd:     WindowEnd,
+		Holds:         sessions.db.Holds(platform),
 	}, clock)
 	if err != nil {
 		return nil, err
@@ -90,7 +91,7 @@ func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, g
 			}
 			c.sess = sess
 		}
-		stale, err := c.sess.Token(ctx)
+		stale, err := c.sess.Token(c.a.sessions.mintContext(ctx))
 		if err != nil {
 			return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, err))
 		}
@@ -99,7 +100,7 @@ func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, g
 		if !errors.Is(err, gql.ErrNotAuthenticated) || IsRateLimited(err) || isServerError(err) {
 			return err
 		}
-		if rerr := c.sess.Refresh(ctx, stale); rerr != nil {
+		if rerr := c.sess.Refresh(c.a.sessions.mintContext(ctx), stale); rerr != nil {
 			return c.a.sessions.mintError(ctx, c.account, c.a.sessions.Check(ctx, c.account, c.gen, rerr))
 		}
 		err = fn(ctx, c.sess.GQL())

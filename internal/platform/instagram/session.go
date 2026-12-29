@@ -81,6 +81,7 @@ func NewSessions(db *store.DB, limits config.Limits, logger *slog.Logger, secret
 		MaxWait:       limits.MaxWait,
 		IsRateLimited: isRateLimited,
 		WindowEnd:     func(now time.Time, _ error) time.Time { return now.Add(holdTime) },
+		Holds:         db.Holds(platform),
 	}, clock)
 	if err != nil {
 		return nil, err
@@ -93,13 +94,32 @@ func NewSessions(db *store.DB, limits config.Limits, logger *slog.Logger, secret
 		deadline: limits.CallDeadline,
 		logger:   logger,
 		secret:   secret,
-		cache:    make(map[string]*cachedSession),
 	}
-	s.client, err = s.newClient(&secretStore{Store: s.state, secret: s.addSecrets})
-	if err != nil {
+	if err := s.connect(); err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+// connect builds the go-instagram client on the stored state and drops the
+// Sessions of the previous one.
+func (s *Sessions) connect() error {
+	client, err := s.newClient(&secretStore{Store: s.state, secret: s.addSecrets})
+	if err != nil {
+		return err
+	}
+	s.client, s.cache = client, make(map[string]*cachedSession)
+	return nil
+}
+
+// Reload takes over the state that another process saved. No other call on s
+// may run at the same time.
+func (s *Sessions) Reload(ctx context.Context) error {
+	changed, err := s.state.Changed(ctx)
+	if err != nil || !changed {
+		return err
+	}
+	return s.connect()
 }
 
 func (s *Sessions) newClient(st istore.Store) (*goinstagram.Client, error) {

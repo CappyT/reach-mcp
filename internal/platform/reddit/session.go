@@ -38,6 +38,8 @@ type CodeError = tools.Error
 // for Accounts whose session Reddit rejected.
 type Sessions struct {
 	client *reddit.Client
+	opts   []reddit.Option
+	db     *store.DB
 	state  *store.PlatformState[rstore.State]
 	status *session.Status
 	logger *slog.Logger
@@ -50,25 +52,55 @@ type Sessions struct {
 // store and the logger.
 func NewSessions(db *store.DB, logger *slog.Logger, secret func(...string), opts ...reddit.Option) (*Sessions, error) {
 	s := &Sessions{
+		opts:   opts,
+		db:     db,
 		state:  store.NewPlatformState[rstore.State](db, platform),
 		status: session.New(db, platform, logger),
 		logger: logger,
 		secret: secret,
 	}
+	if err := s.connect(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// connect builds the go-reddit client on the stored state.
+func (s *Sessions) connect() error {
 	// Reddit sends machine translations in place of the original text unless the
 	// app turns them off.
 	profile := transport.DefaultProfile()
 	profile.Translations = "disabled"
 	client, err := reddit.New(append([]reddit.Option{
-		reddit.WithStore(secretStore{Store: s.state, secret: secret}),
-		reddit.WithLogger(logger),
+		reddit.WithStore(secretStore{Store: s.state, secret: s.secret}),
+		reddit.WithLogger(s.logger),
 		reddit.WithProfile(profile),
-	}, opts...)...)
+	}, s.opts...)...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.client = client
-	return s, nil
+	return nil
+}
+
+// Reload takes over the state that another process saved. No other call on s
+// may run at the same time.
+func (s *Sessions) Reload(ctx context.Context) error {
+	changed, err := s.state.Changed(ctx)
+	if err != nil || !changed {
+		return err
+	}
+	return s.connect()
+}
+
+// mintContext returns the context of a step that can mint a token. go-reddit
+// finishes a mint after its caller left, and saves the rotated cookie then. In
+// a shared database the caller stays, so that the save happens under its lock.
+func (s *Sessions) mintContext(ctx context.Context) context.Context {
+	if s.db.Shared() {
+		return context.WithoutCancel(ctx)
+	}
+	return ctx
 }
 
 // Session returns the Session of account. A dead or unknown Account fails
@@ -78,7 +110,7 @@ func (s *Sessions) Session(ctx context.Context, account string) (*reddit.Session
 		return nil, err
 	}
 	gen := s.Generation(account)
-	sess, err := s.client.Use(ctx, account)
+	sess, err := s.client.Use(s.mintContext(ctx), account)
 	if err != nil {
 		return nil, s.mintError(ctx, account, s.Check(ctx, account, gen, err))
 	}

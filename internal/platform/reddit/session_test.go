@@ -2,6 +2,7 @@ package reddit
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
 	"log/slog"
@@ -268,6 +269,42 @@ func TestRequestsAskForTheOriginalText(t *testing.T) {
 	}
 	if got != "disabled" {
 		t.Errorf("X-Reddit-Translations = %q, want disabled", got)
+	}
+}
+
+// In a shared database a call must keep its lock until the rotated cookie of a
+// mint is saved, also when its context ends during the mint.
+func TestSharedSessionWaitsForItsMint(t *testing.T) {
+	h := newHarness(t)
+	h.imported(t, "JDoe42")
+	db, err := store.OpenShared(t.Context(), h.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	hc := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		cancel()
+		time.Sleep(50 * time.Millisecond) // the caller sees the end of ctx first
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	s, err := NewSessions(db, slog.New(slog.DiscardHandler), func(...string) {}, append(h.fake.Options(), reddit.WithHTTPClient(hc))...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := h.s.state.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Session(ctx, "JDoe42"); err != nil {
+		t.Fatalf("Session: %v", err)
+	}
+	after, err := h.s.state.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.Accounts["JDoe42"].UpdatedAt.After(before.Accounts["JDoe42"].UpdatedAt) {
+		t.Error("Session returned before the mint was saved")
 	}
 }
 
