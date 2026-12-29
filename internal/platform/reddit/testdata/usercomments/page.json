@@ -1,0 +1,19 @@
+{"data":{"redditorInfoByName":{"__typename":"Redditor","comments":{
+  "pageInfo":{"__typename":"PageInfo","hasNextPage":true,"endCursor":"cursor-1"},
+  "edges":[
+    {"node":{"__typename":"Comment","id":"t1_c1","createdAt":"2026-10-01T19:00:00.000000+0000","score":7,
+      "content":{"preview":"preview one","richtextMedia":[]},"voteState":"UP","commentStats":{"id":"t1_c1","viewCountTotals":{"totalCount":120}},
+      "postInfo":{"__typename":"SubredditPost","id":"t3_a1","title":"First post","subreddit":{"prefixedName":"r/golang"}}}},
+    {"node":{"__typename":"Comment","id":"t1_c2","createdAt":"2026-10-01T18:00:00.000000+0000","score":2,
+      "content":{"preview":"preview two","richtextMedia":[]},"voteState":"UP","commentStats":null,
+      "postInfo":{"__typename":"ProfilePost","id":"t3_p1","title":"Profile post"}}},
+    {"node":{"__typename":"Comment","id":"t1_c3","createdAt":"2026-10-01T17:00:00.000000+0000","score":1,
+      "content":{"preview":"preview three","richtextMedia":[]},"voteState":"UP","commentStats":null,
+      "postInfo":{"__typename":"SubredditPost","id":"t3_x1","title":"Adult post","subreddit":{"prefixedName":"r/adultplace"}}}},
+    {"node":{"__typename":"Comment","id":"t1_c4","createdAt":"2026-10-01T16:00:00.000000+0000","score":1,
+      "content":{"preview":"preview four","richtextMedia":[]},"voteState":"UP","commentStats":null,
+      "postInfo":{"__typename":"DeletedSubredditPost","id":"t3_gone","title":"Deleted post"}}},
+    {"node":{"__typename":"Comment","id":"t1_c5","createdAt":"2026-10-01T15:00:00.000000+0000","score":3,
+      "content":{"preview":"preview five","richtextMedia":[]},"voteState":"UP","commentStats":null,
+      "postInfo":{"__typename":"SubredditPost","id":"t3_a1","title":"First post","subreddit":{"prefixedName":"r/golang"}}}}
+  ]}}}}

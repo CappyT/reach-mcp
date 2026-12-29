@@ -1,0 +1,6 @@
+{"data":{"postsInfoByIds":[
+  {"__typename":"SubredditPost","id":"t3_a1","postTitle":"First post","isNsfw":false,"subreddit":{"name":"golang"}},
+  {"__typename":"DeletedSubredditPost"},
+  {"__typename":"ProfilePost","id":"t3_p1","postTitle":"Profile post","isNsfw":false},
+  {"__typename":"SubredditPost","id":"t3_x1","postTitle":"Adult post","isNsfw":true,"subreddit":{"name":"adultplace"}}
+]}}
