@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"slices"
 	"time"
 
 	goinstagram "github.com/CappyT/go-instagram"
@@ -63,38 +64,11 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	}
 	defer db.Close()
 
-	sessions, err := reddit.NewSessions(db, logger, redactor.Add, deps.redditOpts...)
+	p, err := newPlatforms(cfg, mailAdapter, db, logger, redactor, deps)
 	if err != nil {
-		return fmt.Errorf("reddit: %w", err)
+		return err
 	}
-	adapter, err := reddit.NewAdapter(sessions, cfg.Limits, logger, nil)
-	if err != nil {
-		return fmt.Errorf("reddit: %w", err)
-	}
-	linkedinSessions, err := linkedin.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.linkedinOpts...)
-	if err != nil {
-		return fmt.Errorf("linkedin: %w", err)
-	}
-	instagramSessions, err := instagram.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.instagramOpts...)
-	if err != nil {
-		return fmt.Errorf("instagram: %w", err)
-	}
-	toolList := append(adapter.Tools(), linkedin.NewAdapter(linkedinSessions, cfg.Limits, logger).Tools()...)
-	toolList = append(toolList, instagram.NewAdapter(instagramSessions, cfg.Limits, logger).Tools()...)
-	admins := map[string]server.AccountAdmin{"reddit": sessions, "linkedin": linkedinSessions, "instagram": instagramSessions}
-	if mailAdapter != nil {
-		toolList = append(toolList, mailAdapter.Tools()...)
-		admins["mail"] = mailAdapter
-	}
-	if cfg.Amazon != nil {
-		amazonAdapter, err := amazon.NewAdapter(*cfg.Amazon, cfg.Limits, nil, logger, nil)
-		if err != nil {
-			return err
-		}
-		toolList = append(toolList, amazonAdapter.Tools()...)
-		admins["amazon"] = amazonAdapter
-	}
-	mcpHandler, err := server.NewMCPHandler(cfg.Clients, toolList)
+	mcpHandler, err := server.NewMCPHandler(cfg.Clients, p.tools)
 	if err != nil {
 		return err
 	}
@@ -123,7 +97,7 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 		errs <- server.Serve(ctx, mcpLn, server.NewHTTPHandler(mcpHandler, db, logger), shutdownGrace, logger)
 	}()
 	go func() {
-		errs <- server.Serve(ctx, adminLn, server.NewAdminHandler(admins, logger), shutdownGrace, logger)
+		errs <- server.Serve(ctx, adminLn, server.NewAdminHandler(p.admins, logger), shutdownGrace, logger)
 	}()
 
 	// The first server to stop, by SIGTERM or by a failure, stops the other.
@@ -132,6 +106,53 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	err = errors.Join(err, <-errs)
 	logger.LogAttrs(context.WithoutCancel(ctx), slog.LevelInfo, "stopped")
 	return err
+}
+
+// platforms holds the tools and the Account admins of every Platform that the
+// config selects.
+type platforms struct {
+	tools  []server.Tool
+	admins map[string]server.AccountAdmin
+}
+
+func newPlatforms(cfg *config.Config, mailAdapter *mail.Adapter, db *store.DB, logger *slog.Logger, redactor *server.Redactor, deps serveDeps) (*platforms, error) {
+	redditSessions, err := reddit.NewSessions(db, logger, redactor.Add, deps.redditOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("reddit: %w", err)
+	}
+	redditAdapter, err := reddit.NewAdapter(redditSessions, cfg.Limits, logger, nil)
+	if err != nil {
+		return nil, fmt.Errorf("reddit: %w", err)
+	}
+	linkedinSessions, err := linkedin.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.linkedinOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("linkedin: %w", err)
+	}
+	instagramSessions, err := instagram.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.instagramOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("instagram: %w", err)
+	}
+	p := &platforms{
+		tools: slices.Concat(
+			redditAdapter.Tools(),
+			linkedin.NewAdapter(linkedinSessions, cfg.Limits, logger).Tools(),
+			instagram.NewAdapter(instagramSessions, cfg.Limits, logger).Tools(),
+		),
+		admins: map[string]server.AccountAdmin{"reddit": redditSessions, "linkedin": linkedinSessions, "instagram": instagramSessions},
+	}
+	if mailAdapter != nil {
+		p.tools = append(p.tools, mailAdapter.Tools()...)
+		p.admins["mail"] = mailAdapter
+	}
+	if cfg.Amazon != nil {
+		amazonAdapter, err := amazon.NewAdapter(*cfg.Amazon, cfg.Limits, nil, logger, nil)
+		if err != nil {
+			return nil, err
+		}
+		p.tools = append(p.tools, amazonAdapter.Tools()...)
+		p.admins["amazon"] = amazonAdapter
+	}
+	return p, nil
 }
 
 // newMailAdapter reads the API key of each mail Account from the environment,
