@@ -1,0 +1,8 @@
+{"status": "ok", "user": {
+  "pk": 9001, "pk_id": "9001", "username": "example.studio", "full_name": "Example Studio", "is_private": false, "is_verified": true,
+  "biography": "Fake bio", "external_url": "https://example.com/shop", "category": "Design studio", "account_type": 2,
+  "public_phone_number": "5550100", "contact_phone_number": "+15550100", "address_street": "1 Fake Street", "city_name": "Faketown",
+  "profile_pic_url": "https://cdn.example.com/signed.jpg", "follower_count": 120, "following_count": 0, "media_count": 31,
+  "bio_links": [{"title": "Shop", "url": "https://example.com/shop", "lynx_url": "https://l.example.com/?u=1"}],
+  "friendship_status": {"following": true, "followed_by": false}
+}}

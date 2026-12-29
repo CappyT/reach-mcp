@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/CappyT/go-amazon v0.0.0-20261202200349-fc4f9a4acc51
+	github.com/CappyT/go-instagram v0.0.0-20261229155625-1ba4ce35f9ba
 	github.com/CappyT/go-jmap v0.0.0-20261112044558-a636f6a34a70
 	github.com/CappyT/go-linkedin v0.0.0-20261229150602-d927625313c5
 	github.com/CappyT/go-reddit v0.0.0-20261229151255-61ff554930d0
