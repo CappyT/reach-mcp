@@ -22,10 +22,11 @@ import (
 
 const e2eToken = "e2e-client-token"
 
-// readTools are the six tools of this change.
+// readTools are the Reddit tools of the read Toolset.
 var readTools = []string{
 	"reddit_get_comments",
 	"reddit_get_feed",
+	"reddit_get_post_stats",
 	"reddit_get_posts",
 	"reddit_get_subreddit",
 	"reddit_get_user",
