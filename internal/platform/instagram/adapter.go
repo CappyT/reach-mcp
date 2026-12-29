@@ -162,5 +162,8 @@ func (a *Adapter) Tools() []server.Tool {
 		a.commentsTool(),
 		a.searchTool(),
 		a.notificationsTool(),
+		a.postStatsTool(),
+		a.accountStatsTool(),
+		a.audienceStatsTool(),
 	}
 }

@@ -1,0 +1,8 @@
+{"data": {"ig_account_insights": {
+  "account_views_count": {"total": {"value": 200}, "follow_type_breakdown": {"follower": {"value": 0.33333}, "non_follower": {"value": 0.66667}}},
+  "account_views_by_content_type": {"total": 200, "entries": [{"content_type": "reel", "total": 150, "follower_count": 50, "non_follower_count": 100, "facebook_count": null}]},
+  "viewers_or_reach": {"value": 90}, "interactions_count": {"total": {"value": 12}, "follower": {"value": null}, "non_follower": {"value": null}},
+  "interactions_by_content_type": {"sub_breakdowns": [], "total_breakdown": {"total": 12, "entries": [{"content_type": "post", "total": 12, "follower_count": 8, "non_follower_count": 4}]}},
+  "bio_link_taps": {"value": 0}, "follower_growth": {"follows": {"value": 5}, "unfollows": {"value": 7}, "total": {"value": -2}},
+  "views_over_time": {"data_points": [{"timestamp": 1790060400, "value": 3}, {"timestamp": 1794038400, "value": 0}]}}},
+ "errors": [{"message": "fake", "severity": "ERROR", "path": ["ig_account_insights", "profile_visits"]}]}

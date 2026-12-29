@@ -1,0 +1,8 @@
+{"data": {"ig_account_insights": {
+  "follower_count": {"value": 120}, "follower_growth": {"follows": {"value": 5}, "unfollows": {"value": 7}, "total": {"value": -2}},
+  "top_countries": [{"id": "XA", "name": "Fakeland", "percentage": 66.666, "segments": [{"value": 0.66666}]}, {"id": "", "name": "--", "percentage": 0}],
+  "top_cities": [{"id": "", "name": "--", "percentage": 0}, {"id": "", "name": "--", "percentage": 0}],
+  "top_languages": [{"id": "xx", "name": "Fakish", "segments": [{"value": 0.81234}]}, {"id": "", "name": "--", "segments": []}],
+  "age_demographics": {"entries": [{"age_range": "25-34", "percentage": 41.005, "men_percentage": 20.5, "women_percentage": 20, "other_percentage": 0.505}]},
+  "gender_demographics": [{"gender": "FEMALE", "percentage": 0.51239}, {"gender": "MALE", "percentage": 0.48761}],
+  "active_times": {"applied_timezone": "Etc/UTC", "slots": [{"day": 0, "hour": 3, "value": 1}, {"day": 0, "hour": 0, "value": 2}, {"day": 1, "hour": 3, "value": 4}]}}}}
