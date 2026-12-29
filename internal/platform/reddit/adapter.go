@@ -158,6 +158,7 @@ func (a *Adapter) Tools() []server.Tool {
 	return []server.Tool{
 		a.feedTool(),
 		a.postsTool(),
+		a.postStatsTool(),
 		a.commentsTool(),
 		a.subredditTool(),
 		a.userTool(),

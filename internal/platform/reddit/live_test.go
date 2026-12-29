@@ -118,6 +118,11 @@ func TestLive(t *testing.T) {
 	} {
 		call("reddit_get_feed", args, &feed)
 	}
+	call("reddit_get_feed", map[string]any{"source": "user", "name": account, "sort": "new", "include_nsfw": true}, &feed)
+	if len(feed.Posts) > 0 {
+		var stats PostStats
+		call("reddit_get_post_stats", map[string]any{"id": feed.Posts[0].ID, "include_trends": true, "include_nsfw": true}, &stats)
+	}
 	call("reddit_get_feed", map[string]any{"source": "subreddit", "name": "golang"}, &feed)
 	if len(feed.Posts) == 0 {
 		t.Fatal("r/golang returned no posts")
