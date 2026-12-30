@@ -1,0 +1,413 @@
+{
+  "data": {
+    "identityDashProfileEditFormPagesByProfileEditFormType": {
+      "elements": [
+        {
+          "formTitle": null,
+          "formPageHeaderText": {
+            "text": "Fake formPageHeaderText 1"
+          },
+          "formSubtitle": null,
+          "deleteButtonText": {
+            "text": "Fake deleteButtonText 2"
+          },
+          "profileFormResolutionResult": {
+            "profileOccupationForm": {
+              "basicProfileForm": {
+                "formElementGroups": [
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 3"
+                        },
+                        "required": true,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/title)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/title)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "entityInputValue": {
+                                "inputEntityName": "Fake inputEntityName 6",
+                                "inputEntityUrn": null
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/title)",
+                        "formComponentResolutionResult": {
+                          "singleTypeaheadEntityFormComponent": {
+                            "typeaheadType": "TITLE",
+                            "entityName": {
+                              "text": "Fake inputEntityName 6"
+                            },
+                            "disabled": false,
+                            "freeFormTextAllowed": true
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 8"
+                        },
+                        "required": false,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/employmentStatus)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/employmentStatus)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "entityInputValue": {
+                                "inputEntityName": "Fake inputEntityName 9",
+                                "inputEntityUrn": "urn:li:fsd_employmentType:5010"
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/employmentStatus)",
+                        "formComponentResolutionResult": {
+                          "textEntityListFormComponent": {
+                            "disabled": false,
+                            "textSelectableOptions": [
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5011",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 12"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5011"
+                                }
+                              },
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5013",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 14"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5013"
+                                }
+                              },
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5015",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 16"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5015"
+                                }
+                              },
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5010",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake inputEntityName 9"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5010"
+                                }
+                              },
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5018",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 19"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5018"
+                                }
+                              },
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5020",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 21"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5020"
+                                }
+                              },
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5022",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 23"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5022"
+                                }
+                              },
+                              {
+                                "optionUrn": "urn:li:fsd_employmentType:5024",
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 25"
+                                },
+                                "option": {
+                                  "optionUrn": "urn:li:fsd_employmentType:5024"
+                                }
+                              }
+                            ],
+                            "preferredRenderingStyle": "LAUNCH_PAGE"
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 26"
+                        },
+                        "required": true,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/requiredCompany)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/requiredCompany)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "entityInputValue": {
+                                "inputEntityName": "Fake optionText 16",
+                                "inputEntityUrn": null
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/requiredCompany)",
+                        "formComponentResolutionResult": {
+                          "singleTypeaheadEntityFormComponent": {
+                            "typeaheadType": "COMPANY",
+                            "entityName": {
+                              "text": "Fake optionText 16"
+                            },
+                            "disabled": false,
+                            "freeFormTextAllowed": true
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": null,
+                        "required": false,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/ongoingDate)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/ongoingDate)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "entityInputValue": {
+                                "inputEntityName": "Fake inputEntityName 29",
+                                "inputEntityUrn": null
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/ongoingDate)",
+                        "formComponentResolutionResult": {
+                          "checkboxFormComponent": {
+                            "textSelectableOptions": [
+                              {
+                                "optionUrn": null,
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake inputEntityName 29"
+                                },
+                                "option": null
+                              }
+                            ],
+                            "exclusiveSelectableOption": null,
+                            "subtitle": null
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": null,
+                        "required": true,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/dateRange)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/dateRange)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "dateRangeInputValue": {
+                                "start": {
+                                  "month": 3,
+                                  "year": 2021,
+                                  "day": null
+                                },
+                                "end": null
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/dateRange)",
+                        "formComponentResolutionResult": {
+                          "dateRangeFormComponent": {
+                            "startDateText": {
+                              "text": "Fake startDateText 31"
+                            },
+                            "ongoingDateRangeFormElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/ongoingDate)",
+                            "endDateText": {
+                              "text": "Fake endDateText 32"
+                            },
+                            "ongoingDateText": {
+                              "text": "Fake ongoingDateText 33"
+                            },
+                            "dateInputType": "YEAR_MONTH"
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 34"
+                        },
+                        "required": false,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/locationType)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/locationType)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "entityInputValue": {
+                                "inputEntityName": "REMOTE",
+                                "inputEntityUrn": null
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/locationType)",
+                        "formComponentResolutionResult": {
+                          "textEntityListFormComponent": {
+                            "disabled": false,
+                            "textSelectableOptions": [
+                              {
+                                "optionUrn": null,
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 35"
+                                },
+                                "option": {
+                                  "optionEnumString": "ON_SITE"
+                                }
+                              },
+                              {
+                                "optionUrn": null,
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 36"
+                                },
+                                "option": {
+                                  "optionEnumString": "HYBRID"
+                                }
+                              },
+                              {
+                                "optionUrn": null,
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 37"
+                                },
+                                "option": {
+                                  "optionEnumString": "REMOTE"
+                                }
+                              }
+                            ],
+                            "preferredRenderingStyle": "BOTTOM_SHEET"
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 38"
+                        },
+                        "required": false,
+                        "shouldAlwaysSendBackFormElementInput": true,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/description)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/description)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "textInputValue": "Fake textInputValue 39"
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/description)",
+                        "formComponentResolutionResult": {
+                          "gaiTextFormComponent": {}
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 40"
+                        },
+                        "required": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/headline)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/headline)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "textInputValue": "Fake textInputValue 41"
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(POSITION,urn:li:fsd_profilePosition:(ACoAAFAKE000000000000000000000000000001,5005),/headline)",
+                        "formComponentResolutionResult": {
+                          "singleLineTextFormComponent": {}
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  }
+                ],
+                "subtitle": null,
+                "title": null
+              }
+            }
+          },
+          "hasRequiredFields": true
+        }
+      ]
+    }
+  }
+}

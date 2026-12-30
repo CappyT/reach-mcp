@@ -20,8 +20,8 @@ func TestDescriptionsWarnAboutMemberText(t *testing.T) {
 	}
 	slices.Sort(warned)
 	if want := []string{
-		"linkedin_get_comments", "linkedin_get_feed", "linkedin_get_member_posts", "linkedin_get_notifications",
-		"linkedin_get_post", "linkedin_get_profile", "linkedin_search",
+		"linkedin_get_comments", "linkedin_get_feed", "linkedin_get_member_posts", "linkedin_get_messages", "linkedin_get_notifications",
+		"linkedin_get_post", "linkedin_get_profile", "linkedin_get_profile_form", "linkedin_list_conversations", "linkedin_search",
 	}; !slices.Equal(warned, want) {
 		t.Errorf("tools with the note = %v, want %v", warned, want)
 	}

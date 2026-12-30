@@ -1,0 +1,171 @@
+{
+  "data": {
+    "identityDashProfileEditFormPagesByProfileEditFormType": {
+      "elements": [
+        {
+          "formTitle": null,
+          "formPageHeaderText": {
+            "text": "Fake formPageHeaderText 1"
+          },
+          "formSubtitle": null,
+          "deleteButtonText": null,
+          "profileFormResolutionResult": {
+            "profileTopCardForm": {
+              "nameSection": {
+                "formElementGroups": [
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 2"
+                        },
+                        "required": true,
+                        "urn": "urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/firstName)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/firstName)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "textInputValue": "Fake textInputValue 4"
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/firstName)",
+                        "formComponentResolutionResult": {
+                          "singleLineTextFormComponent": {}
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  }
+                ],
+                "subtitle": {
+                  "text": "Fake subtitle 5"
+                },
+                "title": null
+              },
+              "contactInfoSubtitle": "Fake contactInfoSubtitle 6",
+              "associatedHashtagsFormSection": null,
+              "customActionSection": null,
+              "educationSection": {
+                "formElementGroups": [
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": null,
+                        "required": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/showEducation)",
+                        "input": null,
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/showEducation)",
+                        "formComponentResolutionResult": {
+                          "checkboxFormComponent": {
+                            "textSelectableOptions": [
+                              {
+                                "optionUrn": null,
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake optionText 7"
+                                },
+                                "option": null
+                              }
+                            ],
+                            "exclusiveSelectableOption": null,
+                            "subtitle": null
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  }
+                ],
+                "subtitle": null,
+                "title": null
+              },
+              "contactInfoTitle": "Fake contactInfoTitle 8",
+              "introSection": {
+                "formElementGroups": [
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 9"
+                        },
+                        "required": true,
+                        "urn": "urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/headline)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/headline)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "textInputValue": "Fake textInputValue 10"
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/headline)",
+                        "formComponentResolutionResult": {
+                          "gaiTextFormComponent": {}
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  }
+                ],
+                "subtitle": null,
+                "title": null
+              },
+              "idvAdditionalNameFormElementInput": null,
+              "namePronunciationAudioMetadata": null,
+              "locationSection": {
+                "formElementGroups": [
+                  {
+                    "title": "Fake title 11",
+                    "formElements": [
+                      {
+                        "title": null,
+                        "required": false,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/geoLocation)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/geoLocation)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "locationInputValue": {
+                                "geo": {
+                                  "country": {
+                                    "entityUrn": "urn:li:fsd_geo:5012",
+                                    "defaultLocalizedName": "Fake defaultLocalizedName 13"
+                                  },
+                                  "defaultLocalizedNameWithoutCountryName": "Fake defaultLocalizedNameWithoutCountryName 14",
+                                  "entityUrn": "urn:li:fsd_geo:5015"
+                                },
+                                "postalCode": "Fake postalCode 16"
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(TOP_CARD,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/geoLocation)",
+                        "formComponentResolutionResult": {
+                          "locationFormComponent": {
+                            "useCurrentLocation": {
+                              "text": "Fake useCurrentLocation 17"
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  }
+                ],
+                "subtitle": null,
+                "title": null
+              },
+              "communityTopVoiceSection": null
+            }
+          },
+          "hasRequiredFields": true
+        }
+      ]
+    }
+  }
+}

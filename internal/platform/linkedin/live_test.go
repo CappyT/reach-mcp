@@ -19,7 +19,7 @@ import (
 	"github.com/CappyT/reach-mcp/internal/store"
 )
 
-// TestLive imports the Owner's cookie and calls every tool once, about 13
+// TestLive imports the Owner's cookie and calls every Read tool once, about 15
 // requests. It runs only with REACH_LIVE_LINKEDIN=1 and reads the li_at value
 // from REACH_LIVE_LINKEDIN_COOKIE_FILE. It logs which fields the results hold
 // and never their text.
@@ -54,7 +54,7 @@ func TestLive(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "reach-mcp-live"}, nil)
 	grant := access.NewGrant(config.Client{
 		Name:     "live",
-		Toolsets: []string{"read"},
+		Toolsets: []string{"read", toolsetDM},
 		Accounts: []config.AccountRef{{Platform: platform, Name: "live"}},
 	})
 	for _, tool := range NewAdapter(sessions, config.DefaultLimits, logger).Tools() {
@@ -126,6 +126,13 @@ func TestLive(t *testing.T) {
 		t.Fatal("the first page of own posts holds none with impressions")
 	}
 	call("linkedin_get_post_stats", map[string]any{"post": own.Posts[i].URN, "demographics": "seniority"}, &raw)
+
+	var box conversationsOut
+	call(conversationsTool, nil, &box)
+	if len(box.Conversations) == 0 {
+		t.Fatal("the Account has no private conversation")
+	}
+	call(messagesTool, map[string]any{"conversation_id": box.Conversations[0].ID}, &raw)
 }
 
 // countFields counts the values that are not null at each field path of v.

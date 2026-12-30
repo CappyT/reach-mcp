@@ -1,0 +1,62 @@
+{
+  "data": {
+    "messengerMessagesByConversation": {
+      "metadata": {
+        "nextCursor": "FAKEnextCursor==",
+        "prevCursor": null
+      },
+      "elements": [
+        {
+          "reactionSummaries": [],
+          "subject": null,
+          "body": {
+            "text": "Fake body 1"
+          },
+          "originToken": null,
+          "backendUrn": "urn:li:messagingMessage:5003-FAKE002",
+          "deliveredAt": 1790000000000,
+          "actor": null,
+          "renderContentFallbackText": null,
+          "entityUrn": "urn:li:msg_message:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5003-FAKE002)",
+          "sender": {
+            "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000105",
+            "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000105",
+            "memberBadgeType": "PREMIUM_PROFILE",
+            "participantType": {
+              "member": {
+                "profileUrl": "https://www.linkedin.com/fake/6",
+                "firstName": {
+                  "text": "Fake firstName 7"
+                },
+                "lastName": {
+                  "text": "Fake lastName 8"
+                },
+                "profilePicture": {
+                  "digitalmediaAsset": null,
+                  "artifacts": [
+                    {
+                      "width": 100,
+                      "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 9",
+                      "height": 100
+                    }
+                  ],
+                  "rootUrl": "https://www.linkedin.com/fake/10"
+                },
+                "distance": "DISTANCE_1",
+                "headline": {
+                  "text": "Fake headline 11"
+                }
+              }
+            },
+            "backendUrn": "urn:li:member:5012"
+          },
+          "backendConversationUrn": "urn:li:messagingThread:5003-FAKE013",
+          "messageBodyRenderFormat": "DEFAULT",
+          "conversation": {
+            "entityUrn": "urn:li:msg_conversation:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5003-FAKE013)"
+          }
+        }
+      ]
+    }
+  }
+}
