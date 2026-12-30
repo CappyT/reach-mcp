@@ -1,0 +1,9 @@
+{"status": "ok", "thread": {
+  "thread_id": "5001", "read_state": 1, "thread_title": "alice.fake", "viewer_id": "9001", "named": false, "is_group": false, "pending": false, "has_older": true, "oldest_cursor": "older-1",
+  "last_activity_at": 1790000200000000, "users": [{"pk": 77, "pk_id": "77", "username": "alice.fake", "full_name": "Alice Fake"}],
+  "items": [
+    {"item_id": "m3", "user_id": 77, "timestamp": 1790000200000000, "item_type": "text", "text": "Fake long message"},
+    {"item_id": "m2", "user_id": 77, "timestamp": 1790000100000000, "item_type": "action_log", "hide_in_thread": 1, "action_log": {"description": "liked a message"}},
+    {"item_id": "m1", "user_id": 9001, "timestamp": 1790000000000000, "item_type": "link", "is_sent_by_viewer": true,
+     "link": {"text": "see https://example.com/a", "link_context": {"link_url": "https://example.com/a", "link_title": "Fake page", "link_summary": "About fakes"}}}
+  ]}}

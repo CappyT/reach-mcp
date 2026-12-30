@@ -20,7 +20,8 @@ import (
 	"github.com/CappyT/reach-mcp/internal/store"
 )
 
-// TestLive imports the Owner's cookies and calls every tool, about 17 requests.
+// TestLive imports the Owner's cookies and calls every Read tool, about 19
+// requests.
 // It runs only with REACH_LIVE_INSTAGRAM=1 and reads the Cookie header line
 // from REACH_LIVE_INSTAGRAM_COOKIE_FILE. The Account must be a business or
 // creator account with a post. It logs which fields the results hold and never
@@ -56,7 +57,7 @@ func TestLive(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "reach-mcp-live"}, nil)
 	grant := access.NewGrant(config.Client{
 		Name:     "live",
-		Toolsets: []string{"read"},
+		Toolsets: []string{"read", toolsetDM},
 		Accounts: []config.AccountRef{{Platform: platform, Name: "live"}},
 	})
 	for _, tool := range NewAdapter(sessions, config.DefaultLimits, logger).Tools() {
@@ -136,6 +137,13 @@ func TestLive(t *testing.T) {
 	call(commentsTool, map[string]any{"post": post, "comment_id": page.Comments[i].ID}, &raw)
 	call(commentsTool, map[string]any{"post": post, "page_token": page.NextPageToken}, &raw)
 	call(userPostsTool, map[string]any{"user": "instagram", "page_token": posts.NextPageToken}, &raw)
+
+	var box conversationsOut
+	call(conversationsTool, nil, &box)
+	if len(box.Conversations) == 0 {
+		t.Fatal("the Account has no private chat")
+	}
+	call(messagesTool, map[string]any{"conversation_id": box.Conversations[0].ID}, &raw)
 }
 
 // countFields counts the values that are not null at each field path of v.

@@ -53,6 +53,18 @@ const (
 	pAccounts = "fbsearch/account_serp/"
 	pHashtags = "tags/search/"
 	pInbox    = "news/inbox/"
+	pDirect   = "direct_v2/inbox/"
+	pRequests = "direct_v2/pending_inbox/"
+	pThread   = "direct_v2/threads/5001/"
+	pSend     = "direct_v2/threads/broadcast/text/"
+	pUpload   = "rupload_igphoto/"
+	pPhoto    = "media/configure/"
+	pCarousel = "media/configure_sidecar/"
+	pEdit     = "media/1000_9001/edit_media/"
+	pDelete   = "media/1000_9001/delete/"
+	pComment  = "media/1000_9001/comment/"
+	pBio      = "accounts/set_biography/"
+	pProfile  = "accounts/edit_profile/"
 	qPost     = "PostInsightsQuery"
 	qReel     = "ReelInsightsQuery"
 	qOverview = "AccountInsightsOverviewQuery"
@@ -101,7 +113,8 @@ func fixture(t *testing.T, name string, edits ...string) reply {
 // request is one request that reached the fake Instagram.
 type request struct {
 	op string
-	// params is the query of a GET and the variables of a GraphQL document.
+	// params is the query of a GET, the variables of a GraphQL document, and the
+	// form of a POST with the fields of its signed_body.
 	params url.Values
 	cookie string
 }
@@ -140,6 +153,16 @@ func (f *fakeInstagram) RoundTrip(r *http.Request) (*http.Response, error) {
 		if req.params, err = url.ParseQuery(string(body)); err != nil {
 			return nil, err
 		}
+	} else if r.Method == http.MethodPost {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			return nil, err
+		}
+		if strings.HasPrefix(req.op, "/"+pUpload) {
+			req.op, req.params = pUpload, url.Values{"body": {string(body)}}
+		} else if req.params, err = form(string(body)); err != nil {
+			return nil, err
+		}
 	}
 	next := f.record(req)
 	if next.before != nil {
@@ -153,6 +176,27 @@ func (f *fakeInstagram) RoundTrip(r *http.Request) (*http.Response, error) {
 		header = http.Header{}
 	}
 	return &http.Response{StatusCode: next.status, Header: header, Body: io.NopCloser(strings.NewReader(next.body)), Request: r}, nil
+}
+
+// form returns the fields of a POST body, and the fields of its signed_body
+// among them.
+func form(body string) (url.Values, error) {
+	out, err := url.ParseQuery(body)
+	if err != nil {
+		return nil, err
+	}
+	if raw, ok := strings.CutPrefix(out.Get("signed_body"), "SIGNATURE."); ok {
+		var signed map[string]any
+		if err := json.Unmarshal([]byte(raw), &signed); err != nil {
+			return nil, err
+		}
+		for k, v := range signed {
+			if s, ok := v.(string); ok {
+				out.Set(k, s)
+			}
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeInstagram) record(req request) reply {

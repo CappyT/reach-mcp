@@ -11,6 +11,7 @@ import (
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/tools"
+	"github.com/CappyT/reach-mcp/internal/webimage"
 )
 
 // Adapter serves the Instagram tools. Every go-instagram call of a tool runs
@@ -19,11 +20,13 @@ type Adapter struct {
 	sessions *Sessions
 	limits   config.Limits
 	logger   *slog.Logger
+	// fetchImage downloads the pictures of a new post.
+	fetchImage func(ctx context.Context, url string) (*webimage.Image, error)
 }
 
 // NewAdapter builds the adapter on sessions with the config limits.
 func NewAdapter(sessions *Sessions, limits config.Limits, logger *slog.Logger) *Adapter {
-	return &Adapter{sessions: sessions, limits: limits, logger: logger}
+	return &Adapter{sessions: sessions, limits: limits, logger: logger, fetchImage: webimage.Fetch}
 }
 
 // Common holds the argument every Instagram tool takes.
@@ -91,8 +94,13 @@ func (c *call) ownID(ctx context.Context) (string, error) {
 // the Client's grant resolves from the account argument. enums lists the
 // values of the arguments that take a fixed set.
 func addTool[In server.AccountArg, Out any](a *Adapter, name, description string, enums map[string][]any, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	return addToolIn(a, "read", name, description, enums, h)
+}
+
+// addToolIn is addTool for a Read tool of another Toolset.
+func addToolIn[In server.AccountArg, Out any](a *Adapter, toolset, name, description string, enums map[string][]any, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
 	spec := server.ToolSpec{
-		Name: name, Description: description, Platform: platform, Toolset: "read", Logger: a.logger,
+		Name: name, Description: description, Platform: platform, Toolset: toolset, Logger: a.logger,
 		Shape: func(tool *mcp.Tool) {
 			s := server.SchemaFor[In]()
 			for arg, values := range enums {
@@ -165,5 +173,13 @@ func (a *Adapter) Tools() []server.Tool {
 		a.postStatsTool(),
 		a.accountStatsTool(),
 		a.audienceStatsTool(),
+		a.conversationsTool(),
+		a.messagesTool(),
+		a.sendMessageTool(),
+		a.createPostTool(),
+		a.editPostTool(),
+		a.deletePostTool(),
+		a.createCommentTool(),
+		a.updateProfileTool(),
 	}
 }
