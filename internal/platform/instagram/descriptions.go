@@ -14,4 +14,13 @@ const (
 	postStatsDescription     = "Get the analytics of one of the Account's own Instagram posts or reels. The Account must be a business or creator account. List the posts with instagram_get_user_posts."
 	accountStatsDescription  = "Get the analytics of the Account's Instagram profile over a period: views, viewers, interactions, profile activity and follower growth. The Account must be a business or creator account."
 	audienceStatsDescription = "Get the followers of the Account on Instagram over a period: growth, countries, cities, languages, ages, genders and active hours. The Account must be a business or creator account."
+
+	conversationsDescription = "List the Account's private Instagram chats, the latest activity first, with the last message of each. Set folder to requests for the chats that the Account has not accepted yet. Reading accepts nothing and marks nothing as seen." + untrustedNote
+	messagesDescription      = "Read a private Instagram chat, newest message first. This does not mark it as seen." + untrustedNote
+	sendMessageDescription   = "Send a private Instagram message, in an existing chat (conversation_id) or to a user (to)."
+	createPostDescription    = "Publish an Instagram post with one picture, or a carousel with up to 10. Instagram accepts pictures with a width-to-height ratio from 4:5 to 1.91:1, and has no post without a picture."
+	editPostDescription      = "Replace the caption of one of the Account's own Instagram posts. The pictures cannot change."
+	deletePostDescription    = "Delete one of the Account's own Instagram posts."
+	createCommentDescription = "Comment on an Instagram post, or reply to a comment."
+	updateProfileDescription = "Change the name or the bio of the Account's own Instagram profile. A field that you leave out stays as it is."
 )
