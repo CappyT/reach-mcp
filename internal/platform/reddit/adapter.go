@@ -15,7 +15,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// toolsetRead is the Toolset of every tool in this change.
 const toolsetRead = "read"
 
 // Adapter serves the Reddit tools. Every go-reddit operation of a tool call
@@ -141,8 +140,13 @@ func (a *Adapter) logCall(ctx context.Context, c *call, op string, err error) {
 // edits the tool before it is added: enums, bounds, or a hand-written output
 // schema for a type that jsonschema cannot infer.
 func addTool[In input, Out any](a *Adapter, name, description string, shape func(*mcp.Tool), h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	return addToolIn(a, toolsetRead, name, description, shape, h)
+}
+
+// addToolIn is addTool for a Read tool of another Toolset.
+func addToolIn[In input, Out any](a *Adapter, toolset, name, description string, shape func(*mcp.Tool), h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
 	spec := server.ToolSpec{
-		Name: name, Description: description, Platform: platform, Toolset: toolsetRead,
+		Name: name, Description: description, Platform: platform, Toolset: toolset,
 		Shape: shape, Logger: a.logger,
 	}
 	return server.AddTool(spec, a.limits.CallDeadline, a.mapError, func(ctx context.Context, c server.Call, in In) (Out, error) {
@@ -170,5 +174,13 @@ func (a *Adapter) Tools() []server.Tool {
 		a.searchTool(),
 		a.inboxTool(),
 		a.subscriptionsTool(),
+		a.conversationsTool(),
+		a.messagesTool(),
+		a.sendMessageTool(),
+		a.createPostTool(),
+		a.createCommentTool(),
+		a.editTool(),
+		a.deleteTool(),
+		a.updateProfileTool(),
 	}
 }

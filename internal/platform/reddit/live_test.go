@@ -64,7 +64,7 @@ func TestLive(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "reach-mcp-live"}, nil)
 	grant := access.NewGrant(config.Client{
 		Name:     "live",
-		Toolsets: []string{"read"},
+		Toolsets: []string{"read", "dm"},
 		Accounts: []config.AccountRef{{Platform: "reddit", Name: account}},
 	})
 	for _, tool := range a.Tools() {
@@ -150,6 +150,12 @@ func TestLive(t *testing.T) {
 	// profile needs include_nsfw.
 	call("reddit_get_user", map[string]any{"name": account, "include_nsfw": true}, &raw)
 	call("reddit_get_user", map[string]any{"name": "spez"}, &raw)
+
+	var chats conversationsOut
+	call("reddit_list_conversations", nil, &chats)
+	if len(chats.Conversations) > 0 {
+		call("reddit_get_messages", map[string]any{"conversation_id": chats.Conversations[0].ID}, &raw)
+	}
 
 	call("reddit_get_inbox", map[string]any{"include_nsfw": true}, &raw)
 	call("reddit_list_subscriptions", nil, &raw)
