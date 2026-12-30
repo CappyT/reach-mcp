@@ -26,7 +26,7 @@ func TestHealthz(t *testing.T) {
 		"database down": {pinger{errors.New("disk gone")}, http.StatusServiceUnavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
-			srv := httptest.NewServer(NewHTTPHandler(mcp, tc.db, slog.New(slog.DiscardHandler)))
+			srv := httptest.NewServer(NewHTTPHandler(mcp, tc.db, nil, slog.New(slog.DiscardHandler)))
 			defer srv.Close()
 			res, err := http.Get(srv.URL + "/healthz")
 			if err != nil {
@@ -42,7 +42,7 @@ func TestHealthz(t *testing.T) {
 
 func TestMCPRouteReachesTheMCPHandler(t *testing.T) {
 	mcp := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusTeapot) })
-	srv := httptest.NewServer(NewHTTPHandler(mcp, pinger{}, slog.New(slog.DiscardHandler)))
+	srv := httptest.NewServer(NewHTTPHandler(mcp, pinger{}, nil, slog.New(slog.DiscardHandler)))
 	defer srv.Close()
 	res, err := http.Post(srv.URL+"/mcp", "application/json", nil)
 	if err != nil {

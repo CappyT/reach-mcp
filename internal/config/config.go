@@ -20,15 +20,33 @@ import (
 )
 
 // KnownToolsets lists the Toolsets a grant may name.
-var KnownToolsets = []string{"read", "addresses"}
+var KnownToolsets = []string{"read", "addresses", "dm", "publish"}
 
 type Config struct {
 	// Mail is nil when the config has no mail section.
 	Mail *Mail `yaml:"mail"`
 	// Amazon is nil when the config has no amazon section.
-	Amazon  *Amazon  `yaml:"amazon"`
-	Clients []Client `yaml:"clients"`
-	Limits  Limits   `yaml:"limits"`
+	Amazon *Amazon `yaml:"amazon"`
+	// Approvals is nil when the config has no approvals section.
+	Approvals *Approvals `yaml:"approvals"`
+	Clients   []Client   `yaml:"clients"`
+	Limits    Limits     `yaml:"limits"`
+}
+
+// Approvals configures how the Owner approves the Write action of a Client
+// that cannot ask them: a push with a link back to this server.
+type Approvals struct {
+	// PublicURL is the address of this server for the Owner's phone.
+	PublicURL string `yaml:"public_url"`
+	Ntfy      Ntfy   `yaml:"ntfy"`
+}
+
+// Ntfy is the topic that gets the push. TokenEnv names the environment
+// variable that holds the access token, and is empty for an open topic.
+type Ntfy struct {
+	URL      string `yaml:"url"`
+	Topic    string `yaml:"topic"`
+	TokenEnv string `yaml:"token_env"`
 }
 
 // Mail configures the mail Platform: one JMAP server and the Accounts that
@@ -72,6 +90,8 @@ type Client struct {
 	// gives no account.
 	DefaultAccounts map[string]string `yaml:"default_accounts"`
 	Toolsets        []string          `yaml:"toolsets"`
+	// Writes names the tools that may act as each Account after an Approval.
+	Writes map[AccountRef][]string `yaml:"writes"`
 }
 
 // AccountRef is one granted Account, written "<platform>/<account>".
@@ -125,6 +145,7 @@ var (
 	label     = regexp.MustCompile(`^[a-z0-9-]+$`)
 	sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	envName   = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+	ntfyTopic = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 )
 
 // ValidLabel reports whether name can name a Client, or an Account that the
@@ -161,6 +182,11 @@ func (c *Config) validate() error {
 	if c.Amazon != nil {
 		if err := c.Amazon.validate(); err != nil {
 			return fmt.Errorf("amazon: %w", err)
+		}
+	}
+	if c.Approvals != nil {
+		if err := c.Approvals.validate(); err != nil {
+			return fmt.Errorf("approvals: %w", err)
 		}
 	}
 	names := map[string]bool{}
@@ -216,6 +242,28 @@ func (c *Config) checkConfiguredGrants(cl Client) error {
 		}
 	}
 	return nil
+}
+
+func (a Approvals) validate() error {
+	if !isBaseURL(a.PublicURL) {
+		return errors.New("public_url is not an http or https URL with a host and without user info, query or fragment")
+	}
+	if !isBaseURL(a.Ntfy.URL) {
+		return errors.New("ntfy: url is not an http or https URL with a host and without user info, query or fragment")
+	}
+	if !ntfyTopic.MatchString(a.Ntfy.Topic) {
+		return fmt.Errorf("ntfy: topic %q does not match [A-Za-z0-9_-]{1,64}", a.Ntfy.Topic)
+	}
+	if a.Ntfy.TokenEnv != "" && !envName.MatchString(a.Ntfy.TokenEnv) {
+		return fmt.Errorf("ntfy: token_env %q does not match [A-Z_][A-Z0-9_]*", a.Ntfy.TokenEnv)
+	}
+	return nil
+}
+
+func isBaseURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" &&
+		u.User == nil && u.RawQuery == "" && u.Fragment == ""
 }
 
 func (a Amazon) validate() error {
@@ -305,6 +353,11 @@ func (cl Client) validate() error {
 	for platform, name := range cl.DefaultAccounts {
 		if !slices.Contains(cl.Accounts, AccountRef{Platform: platform, Name: name}) {
 			return fmt.Errorf("default account %s/%s is not in accounts", platform, name)
+		}
+	}
+	for a := range cl.Writes {
+		if !slices.Contains(cl.Accounts, a) {
+			return fmt.Errorf("writes: account %s is not in accounts", a)
 		}
 	}
 	for platform, n := range perPlatform {

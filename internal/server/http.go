@@ -20,9 +20,13 @@ type Pinger interface {
 }
 
 // NewHTTPHandler routes /mcp to mcpHandler, which carries its own bearer
-// auth, and /healthz, without auth, to a database ping.
-func NewHTTPHandler(mcpHandler http.Handler, db Pinger, logger *slog.Logger) http.Handler {
+// auth, and /healthz, without auth, to a database ping. With approvals it also
+// serves the page where the Owner decides on a Pending write.
+func NewHTTPHandler(mcpHandler http.Handler, db Pinger, approvals *Approvals, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
+	if approvals != nil {
+		approvals.register(mux)
+	}
 	mux.Handle("/mcp", mcpHandler)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), healthTimeout)

@@ -78,8 +78,11 @@ type serveSetup struct {
 	// accounts replaces the granted Accounts of the Client claude-code.
 	accounts string
 	toolsets string
-	getenv   func(string) string
-	logLevel slog.Level
+	// approvals is the approvals section of the config, and writes the tools
+	// that may write as reddit/JDoe42.
+	approvals, writes string
+	getenv            func(string) string
+	logLevel          slog.Level
 	// linkedin answers the requests to LinkedIn.
 	linkedin http.RoundTripper
 	// instagram answers the requests to Instagram.
@@ -105,13 +108,16 @@ func serveConfig(t *testing.T, dir string, setup serveSetup) string {
 		toolsets = "[read]"
 	}
 	cfg := filepath.Join(dir, "config.yaml")
-	text := setup.mail + "\n" + setup.amazon + `
+	text := setup.mail + "\n" + setup.amazon + "\n" + setup.approvals + `
 clients:
   - name: claude-code
     token_sha256: ` + hex.EncodeToString(sum[:]) + `
     accounts: ` + accounts + `
     toolsets: ` + toolsets + `
 `
+	if setup.writes != "" {
+		text += "    writes:\n      reddit/JDoe42: " + setup.writes + "\n"
+	}
 	if err := os.WriteFile(cfg, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

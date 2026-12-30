@@ -66,7 +66,7 @@ func runLocal(ctx context.Context, o localOptions, in io.Reader, out io.Writer, 
 	for i, a := range accounts {
 		refs[i] = config.AccountRef{Platform: a.Platform, Name: a.Name}
 	}
-	srv, err := server.NewLocalServer(refs, l.tools, func(ctx context.Context, platform string, call func(context.Context) error) error {
+	srv, err := server.NewLocalServer(refs, l.tools, o.Write, func(ctx context.Context, platform string, call func(context.Context) error) error {
 		return l.guard(ctx, platform, func() error {
 			// When the user cancels a call, its request must not stop halfway:
 			// that loses the cookie that the answer rotates. The call still

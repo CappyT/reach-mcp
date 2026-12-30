@@ -80,8 +80,8 @@ func newFakeHarness(t *testing.T, deadline time.Duration) *fakeHarness {
 	}
 	h.tools = []Tool{
 		AddTool(ToolSpec{Name: "fake_read", Platform: "fake", Toolset: "read", Logger: logger}, deadline, mapErr, handler),
-		AddTool(ToolSpec{
-			Name: "fake_write", Platform: "fake", Toolset: "write", Write: true,
+		AddUnattendedWriteTool(ToolSpec{
+			Name: "fake_write", Platform: "fake", Toolset: "write",
 			Destructive: true, Idempotent: true, Logger: logger,
 		}, deadline, mapErr, handler),
 	}

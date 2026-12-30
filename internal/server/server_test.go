@@ -55,7 +55,7 @@ func newTestServer(t *testing.T) (string, *atomic.Int32) {
 				})
 		},
 	}
-	h, err := NewMCPHandler(testClients, []Tool{stub})
+	h, err := NewMCPHandler(testClients, []Tool{stub}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

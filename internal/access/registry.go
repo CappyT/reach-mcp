@@ -1,14 +1,22 @@
 package access
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+
+	"github.com/CappyT/reach-mcp/internal/config"
+)
 
 // Tool describes where a tool belongs: the Platform it calls and the Toolset
 // that grants it. Write is true for a Write action and false for a Read action.
+// NeedsApproval is true for a Write action that also needs a writes entry of
+// the Account and an Approval of the Owner.
 type Tool struct {
-	Name     string
-	Platform string
-	Toolset  string
-	Write    bool
+	Name          string
+	Platform      string
+	Toolset       string
+	Write         bool
+	NeedsApproval bool
 }
 
 // Registry maps every tool name of the server to its Tool, whatever the
@@ -39,9 +47,21 @@ func (g *Grant) AllowsToolset(toolset string) bool {
 }
 
 // AllowsTool reports whether the Client sees the tool: its Toolset is granted
-// and the Client has at least one Account on its Platform.
+// and the Client has at least one Account on its Platform that may use it.
 func (g *Grant) AllowsTool(t Tool) bool {
-	return g.AllowsToolset(t.Toolset) && len(g.accounts[t.Platform]) > 0
+	return g.AllowsToolset(t.Toolset) && slices.ContainsFunc(g.accounts[t.Platform], func(account string) bool {
+		return g.CheckWrite(t, account) == nil
+	})
+}
+
+// CheckWrite refuses a tool that needs an Approval on an Account whose writes
+// entry does not name it. It accepts every other tool.
+func (g *Grant) CheckWrite(t Tool, account string) error {
+	ref := config.AccountRef{Platform: t.Platform, Name: account}
+	if !t.NeedsApproval || slices.Contains(g.writes[ref], t.Name) {
+		return nil
+	}
+	return fmt.Errorf("%w: the config does not enable %s for account %s", ErrOutsideGrant, t.Name, ref)
 }
 
 // OutsideToolset is the refusal for a call to a tool whose Toolset the Client

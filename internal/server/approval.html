@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<title>reach-mcp: {{.Write.Status}}</title>
+<style>
+body { font: 1rem/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; border: 1px solid; border-radius: .5rem; padding: 1rem }
+form { display: inline }
+button { font: inherit; padding: .6rem 1.4rem; margin-right: .5rem }
+</style>
+<h1>{{.Write.Client}}: {{.Write.Tool}}</h1>
+<p>Account {{.Write.Account}}. Status: {{.Write.Status}}.</p>
+{{if .Pending}}
+<pre>{{.Write.Summary}}</pre>
+<form method="post" action="{{.Token}}/approve"><button>Approve</button></form>
+<form method="post" action="{{.Token}}/reject"><button>Reject</button></form>
+{{else if eq .Write.Status "failed"}}
+<pre>{{.Write.Result}}</pre>
+{{end}}
+</html>

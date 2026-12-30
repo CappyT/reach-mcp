@@ -103,14 +103,13 @@ func (a *Adapter) createAddressTool() server.Tool {
 		Name:        "mail_create_address",
 		Description: createAddressDescription,
 		Toolset:     toolsetAddresses,
-		Write:       true,
 		Shape: func(t *mcp.Tool) {
 			s := server.SchemaFor[createAddressIn]()
 			s.Properties["prefix"].Pattern = prefixPattern
 			t.InputSchema = s
 		},
 	}
-	return addTool(a, spec, a.createAddress)
+	return addWriteTool(a, spec, a.createAddress)
 }
 
 func (a *Adapter) createAddress(ctx context.Context, c *call, in createAddressIn) (MaskedAddress, error) {
@@ -159,11 +158,10 @@ func (a *Adapter) disableAddressTool() server.Tool {
 		Name:        "mail_disable_address",
 		Description: disableAddressDescription,
 		Toolset:     toolsetAddresses,
-		Write:       true,
 		Destructive: true,
 		Idempotent:  true,
 	}
-	return addTool(a, spec, a.disableAddress)
+	return addWriteTool(a, spec, a.disableAddress)
 }
 
 // disableAddress gets the addresses first, because it disables only an address

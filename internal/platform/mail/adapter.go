@@ -129,13 +129,24 @@ type Common struct {
 // AccountName gives the account argument to the shared tool frame.
 func (c Common) AccountName() string { return c.Account }
 
-// addTool returns the tool of spec, which runs h as the Account that the
+// addTool returns the Read tool of spec, which runs h as the Account that the
 // Client's grant resolves from the account argument.
 func addTool[In server.AccountArg, Out any](a *Adapter, spec server.ToolSpec, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
 	spec.Platform, spec.Logger = platform, a.logger
-	return server.AddTool(spec, a.limits.CallDeadline, a.mapError, func(ctx context.Context, sc server.Call, in In) (Out, error) {
-		return h(ctx, &call{a: a, acct: a.accounts[sc.Account], client: sc.Client, op: spec.Name}, in)
-	})
+	return server.AddTool(spec, a.limits.CallDeadline, a.mapError, handler(a, spec.Name, h))
+}
+
+// addWriteTool is addTool for a Write tool. A mail Account is a dedicated Agent
+// Account, so its writes need no Approval.
+func addWriteTool[In server.AccountArg, Out any](a *Adapter, spec server.ToolSpec, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	spec.Platform, spec.Logger = platform, a.logger
+	return server.AddUnattendedWriteTool(spec, a.limits.CallDeadline, a.mapError, handler(a, spec.Name, h))
+}
+
+func handler[In server.AccountArg, Out any](a *Adapter, op string, h func(ctx context.Context, c *call, in In) (Out, error)) func(context.Context, server.Call, In) (Out, error) {
+	return func(ctx context.Context, sc server.Call, in In) (Out, error) {
+		return h(ctx, &call{a: a, acct: a.accounts[sc.Account], client: sc.Client, op: op}, in)
+	}
 }
 
 // Tools returns every mail tool of this build.

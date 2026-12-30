@@ -3,7 +3,10 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/CappyT/reach-mcp/internal/access"
 	"github.com/CappyT/reach-mcp/internal/config"
@@ -17,11 +20,17 @@ import (
 type Tool struct {
 	access.Tool
 	Add func(s *mcp.Server, g *access.Grant)
+
+	// preview and run are set when the tool needs an Approval. run is the call
+	// without an MCP session, after an Approval that came later.
+	preview func(ctx context.Context, g *access.Grant, args json.RawMessage) (preview, error)
+	run     func(ctx context.Context, g *access.Grant, args json.RawMessage) (any, error)
 }
 
 // NewMCPHandler returns the handler for /mcp: bearer auth, then one
-// *mcp.Server per Client with only the tools its grant allows.
-func NewMCPHandler(clients []config.Client, tools []Tool) (http.Handler, error) {
+// *mcp.Server per Client with only the tools its grant allows. approvals takes
+// the Write actions of a Client that cannot ask the Owner; nil refuses them.
+func NewMCPHandler(clients []config.Client, tools []Tool, approvals *Approvals) (http.Handler, error) {
 	reg, err := newRegistry(tools)
 	if err != nil {
 		return nil, err
@@ -33,7 +42,10 @@ func NewMCPHandler(clients []config.Client, tools []Tool) (http.Handler, error) 
 
 	servers := make(map[string]*mcp.Server, len(clients))
 	for _, c := range clients {
-		servers[c.Name] = newClientServer(c, tools, reg)
+		if err := checkWrites(c, reg); err != nil {
+			return nil, fmt.Errorf("client %q: %w", c.Name, err)
+		}
+		servers[c.Name] = newClientServer(c, tools, reg, nil, approvals)
 	}
 
 	// getServer runs only when a session starts. go-sdk then binds the session
@@ -56,9 +68,25 @@ func newRegistry(tools []Tool) (*access.Registry, error) {
 	return access.NewRegistry(infos...)
 }
 
+// checkWrites refuses a writes entry that can never take effect.
+func checkWrites(c config.Client, reg *access.Registry) error {
+	for a, names := range c.Writes {
+		for _, name := range names {
+			t, ok := reg.Lookup(name)
+			switch {
+			case !ok || !t.NeedsApproval || t.Platform != a.Platform:
+				return fmt.Errorf("writes: %s is no tool that writes as account %s", name, a)
+			case !slices.Contains(c.Toolsets, t.Toolset):
+				return fmt.Errorf("writes: %s needs Toolset %s", name, t.Toolset)
+			}
+		}
+	}
+	return nil
+}
+
 // newClientServer returns the server of c with only the tools its grant
-// allows.
-func newClientServer(c config.Client, tools []Tool, reg *access.Registry) *mcp.Server {
+// allows. Every tool call runs through guard, if there is one.
+func newClientServer(c config.Client, tools []Tool, reg *access.Registry, guard Guard, approvals *Approvals) *mcp.Server {
 	g := access.NewGrant(c)
 	s := mcp.NewServer(&mcp.Implementation{Name: "reach-mcp", Version: "dev"}, nil)
 	for _, t := range tools {
@@ -66,7 +94,16 @@ func newClientServer(c config.Client, tools []Tool, reg *access.Registry) *mcp.S
 			t.Add(s, g)
 		}
 	}
+	if approvals != nil && len(c.Writes) > 0 {
+		approvals.addStatusTool(s, c.Name)
+	}
+	// The one added last runs first: the wait for an Approval must not hold the
+	// guard.
 	s.AddReceivingMiddleware(refuseOutsideToolset(reg, g))
+	if guard != nil {
+		s.AddReceivingMiddleware(guardCalls(reg, guard))
+	}
+	s.AddReceivingMiddleware(approveWrites(tools, g, guard, approvals))
 	return s
 }
 
@@ -75,15 +112,26 @@ func newClientServer(c config.Client, tools []Tool, reg *access.Registry) *mcp.S
 type Guard func(ctx context.Context, platform string, call func(ctx context.Context) error) error
 
 // NewLocalServer returns the MCP server of one local user, who may use every
-// Read tool on accounts. Every tool call runs through guard.
-func NewLocalServer(accounts []config.AccountRef, tools []Tool, guard Guard) (*mcp.Server, error) {
+// Read tool on accounts, and with write also every tool that needs an Approval.
+// Every tool call runs through guard.
+func NewLocalServer(accounts []config.AccountRef, tools []Tool, write bool, guard Guard) (*mcp.Server, error) {
 	reg, err := newRegistry(tools)
 	if err != nil {
 		return nil, err
 	}
-	s := newClientServer(config.Client{Name: "local", Accounts: accounts, Toolsets: []string{"read"}}, tools, reg)
-	s.AddReceivingMiddleware(guardCalls(reg, guard))
-	return s, nil
+	c := config.Client{Name: "local", Accounts: accounts, Toolsets: []string{"read", "dm"}}
+	if write {
+		c.Toolsets = append(c.Toolsets, "publish")
+		c.Writes = map[config.AccountRef][]string{}
+		for _, a := range accounts {
+			for _, t := range tools {
+				if t.NeedsApproval && t.Platform == a.Platform {
+					c.Writes[a] = append(c.Writes[a], t.Name)
+				}
+			}
+		}
+	}
+	return newClientServer(c, tools, reg, guard, nil), nil
 }
 
 func guardCalls(reg *access.Registry, guard Guard) mcp.Middleware {
