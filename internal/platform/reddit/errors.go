@@ -1,6 +1,7 @@
 package reddit
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/CappyT/go-reddit/gql"
+	"github.com/CappyT/go-reddit/matrix"
 	"github.com/CappyT/go-reddit/model"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/throttle"
@@ -34,6 +36,16 @@ func (a *Adapter) mapError(ctx context.Context, account string, err error) error
 	// The budget wait and the call deadline come before the branches below.
 	if errors.Is(err, throttle.ErrBudgetWait) || errors.Is(err, context.DeadlineExceeded) {
 		return nil
+	}
+	if refused, ok := errors.AsType[*model.MutationError](err); ok {
+		return &tools.Error{Code: tools.CodeUpstream, Msg: "reddit refused the write: " + cmp.Or(strings.Join(refused.Messages, "; "), "no reason given"), Err: err}
+	}
+	if chat, ok := errors.AsType[*matrix.Error](err); ok {
+		switch chat.Code {
+		case "M_FORBIDDEN", "M_NOT_FOUND":
+			return &tools.Error{Code: tools.CodeNotFound, Msg: "the Account has no such conversation, or cannot write in it", Err: err}
+		}
+		return &tools.Error{Code: tools.CodeUpstream, Msg: fmt.Sprintf("reddit chat answered HTTP %d", chat.Status), Err: err}
 	}
 	if gqlErrs, ok := errors.AsType[*gql.Errors](err); ok {
 		return &tools.Error{Code: tools.CodeUpstream, Msg: "reddit: " + graphQLMessages(*gqlErrs), Err: err}

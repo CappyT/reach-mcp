@@ -127,7 +127,7 @@ func TestLocalServesTheReadToolsOfImportedAccounts(t *testing.T) {
 		t.Fatalf("list = %s, %v", out.String(), err)
 	}
 
-	want := slices.Sorted(slices.Values(slices.Concat(amazonTools, readTools)))
+	want := slices.Sorted(slices.Values(slices.Concat(amazonTools, readTools, []string{"reddit_get_messages", "reddit_list_conversations"})))
 	if got := allToolNames(t, startLocal(t, localOptions{Dir: dir}, deps)); !slices.Equal(got, want) {
 		t.Errorf("tools/list = %v, want %v", got, want)
 	}

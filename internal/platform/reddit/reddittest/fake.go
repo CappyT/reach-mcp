@@ -18,6 +18,7 @@ import (
 
 	"github.com/CappyT/go-reddit"
 	"github.com/CappyT/go-reddit/auth"
+	"github.com/CappyT/go-reddit/transport"
 )
 
 // whoami is the operation users.Whoami sends.
@@ -51,6 +52,9 @@ type Fake struct {
 	mints      int
 	opCalls    map[string]int
 	lastCookie string
+	// chat holds the answers of the chat host, keyed "METHOD path".
+	chat     map[string]Response
+	chatBody string
 }
 
 // New starts a fake Reddit that stops when the test ends.
@@ -65,10 +69,30 @@ func New(t testing.TB) *Fake {
 		queued:      map[string][]Response{},
 		lastVars:    map[string]json.RawMessage{},
 		opCalls:     map[string]int{},
+		chat:        map[string]Response{},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /auth/v2/oauth/access-token/session", f.handleMint)
 	mux.HandleFunc("POST /gql", f.handleGQL)
+	mux.HandleFunc("/_matrix/", func(w http.ResponseWriter, r *http.Request) {
+		f.count()
+		body, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		// A sent message ends its path with a random transaction id.
+		path := r.URL.Path
+		if i := strings.Index(path, "/$local."); i > 0 {
+			path = path[:i]
+		}
+		canned, ok := f.chat[r.Method+" "+path]
+		if r.Method == http.MethodPut {
+			f.chatBody = string(body)
+		}
+		f.mu.Unlock()
+		if !ok {
+			canned = Response{Status: http.StatusForbidden, Body: `{"errcode":"M_FORBIDDEN"}`}
+		}
+		write(w, canned)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		f.count()
 		t.Errorf("reddittest: unexpected request %s %s", r.Method, r.URL.Path)
@@ -82,10 +106,39 @@ func New(t testing.TB) *Fake {
 // Options wires a go-reddit Client to the fake.
 func (f *Fake) Options() []reddit.Option {
 	return []reddit.Option{
-		reddit.WithHTTPClient(f.srv.Client()),
+		reddit.WithHTTPClient(&http.Client{Transport: chatRewriter{host: f.srv.Listener.Addr().String(), next: f.srv.Client().Transport}}),
 		reddit.WithAuthBaseURL(f.srv.URL + "/auth/"),
 		reddit.WithGQLURL(f.srv.URL + "/gql"),
 	}
+}
+
+// chatRewriter sends the requests of the chat host to the fake.
+type chatRewriter struct {
+	host string
+	next http.RoundTripper
+}
+
+func (c chatRewriter) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Hostname() == transport.MatrixHost {
+		r = r.Clone(r.Context())
+		r.URL.Scheme, r.URL.Host, r.Host = "http", c.host, c.host
+	}
+	return c.next.RoundTrip(r)
+}
+
+// SetChat makes the chat host answer r to a request of method on path, where
+// path has no transaction id. Any other request gets M_FORBIDDEN.
+func (f *Fake) SetChat(method, path string, r Response) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chat[method+" "+path] = r
+}
+
+// ChatBody returns the body of the last message that was sent, as sent.
+func (f *Fake) ChatBody() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.chatBody
 }
 
 // SetCookieUser makes the reddit_session value cookie belong to user.
