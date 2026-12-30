@@ -23,11 +23,12 @@ const (
 	CodeInvalidArgument = "invalid_argument"
 	CodeUpstream        = "upstream"
 	CodeInternal        = "internal"
+	CodeNotApproved     = "not_approved"
 )
 
 var codes = []string{
 	CodeOutsideGrant, CodeNeedsImport, CodeRateLimited, CodeNotFound,
-	CodeUnavailable, CodeInvalidArgument, CodeUpstream, CodeInternal,
+	CodeUnavailable, CodeInvalidArgument, CodeUpstream, CodeInternal, CodeNotApproved,
 }
 
 // HasCode reports whether text starts with one of the codes and ": ".

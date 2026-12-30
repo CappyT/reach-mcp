@@ -47,6 +47,7 @@ type serveOptions struct {
 type localOptions struct {
 	Dir      string
 	Config   string
+	Write    bool
 	LogLevel slog.Level
 }
 
@@ -142,6 +143,7 @@ func parseLocal(args []string, errOut io.Writer) (localOptions, error) {
 	fs := newFlagSet("local", errOut)
 	dirFlag(fs, &o.Dir)
 	fs.StringVar(&o.Config, "config", "", "path of the config file (default: config.yaml in --dir, if it exists)")
+	fs.BoolVar(&o.Write, "write", false, "add the tools that post, send messages and edit profiles; the MCP client asks you before each write")
 	fs.TextVar(&o.LogLevel, "log-level", slog.LevelInfo, "lowest log level: debug, info, warn or error")
 	if err := fs.Parse(args); err != nil {
 		return o, err

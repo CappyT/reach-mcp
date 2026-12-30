@@ -142,6 +142,13 @@ func amazonConfig(section, clientExtra string) string {
 	return section + "clients:\n  - name: watcher\n    token_sha256: \"" + digestA + "\"\n" + clientExtra
 }
 
+const approvalsSection = `  public_url: https://reach.example.test
+  ntfy:
+    url: https://ntfy.example.test
+    topic: reach_mcp-1
+    token_env: NTFY_TOKEN
+`
+
 func TestParseValidAmazon(t *testing.T) {
 	c, err := Parse(strings.NewReader(amazonConfig(amazonSection, "    accounts: [reddit/JDoe42, amazon/it]\n    default_accounts: {amazon: it}\n    toolsets: [read]\n")))
 	if err != nil {
@@ -173,6 +180,22 @@ func TestParseWithoutAmazon(t *testing.T) {
 	}
 }
 
+func TestParseValidWrites(t *testing.T) {
+	c, err := Parse(strings.NewReader("approvals:\n" + approvalsSection + "clients:\n  - name: watcher\n    token_sha256: \"" + digestA + "\"\n" +
+		"    accounts: [linkedin/jane-doe]\n    toolsets: [read, dm, publish]\n    writes:\n      linkedin/jane-doe: [linkedin_send_message]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Approvals{PublicURL: "https://reach.example.test", Ntfy: Ntfy{URL: "https://ntfy.example.test", Topic: "reach_mcp-1", TokenEnv: "NTFY_TOKEN"}}
+	if c.Approvals == nil || *c.Approvals != want {
+		t.Errorf("approvals = %+v, want %+v", c.Approvals, want)
+	}
+	got := c.Clients[0].Writes
+	if tools := got[AccountRef{"linkedin", "jane-doe"}]; len(got) != 1 || !slices.Equal(tools, []string{"linkedin_send_message"}) {
+		t.Errorf("writes = %v, want linkedin_send_message on linkedin/jane-doe", got)
+	}
+}
+
 func TestParseRedditGrantNeedsNoDefinedAccount(t *testing.T) {
 	y := mailConfig(mailAccount, "    accounts: [reddit/NotImportedYet, mail/agents]\n    default_accounts: {reddit: NotImportedYet}\n")
 	if _, err := Parse(strings.NewReader(y)); err != nil {
@@ -184,6 +207,9 @@ func TestParseRejects(t *testing.T) {
 	client := func(extra string) string {
 		return "clients:\n  - name: claude-code\n    token_sha256: \"" + digestA + "\"\n" + extra
 	}
+	approvals := func(old, replacement string) string {
+		return "approvals:\n" + strings.Replace(approvalsSection, old, replacement, 1)
+	}
 	tests := map[string]struct {
 		yaml string
 		want string
@@ -192,7 +218,7 @@ func TestParseRejects(t *testing.T) {
 		"unknown client key":    {client("    tokens: [x]\n"), "field tokens not found"},
 		"unknown limits key":    {"limits:\n  rate: 1\n", "field rate not found"},
 		"duplicate client name": {client("  - name: claude-code\n    token_sha256: \"" + digestB + "\"\n"), "duplicate name"},
-		"unknown toolset":       {client("    toolsets: [publish]\n"), `unknown toolset "publish"`},
+		"unknown toolset":       {client("    toolsets: [nope]\n"), `unknown toolset "nope"`},
 		"account without slash": {client("    accounts: [JDoe42]\n"), `"JDoe42" is not <platform>/<account>`},
 		"account empty name":    {client("    accounts: [reddit/]\n"), "is not <platform>/<account>"},
 		"account two slashes":   {client("    accounts: [reddit/a/b]\n"), "is not <platform>/<account>"},
@@ -257,6 +283,15 @@ func TestParseRejects(t *testing.T) {
 		"unknown amazon account key":     {amazonConfig(amazonSection+"      cookie: x\n", ""), "field cookie not found"},
 		"amazon grant of undefined":      {amazonConfig(amazonSection, "    accounts: [amazon/de]\n"), `account amazon/de: the amazon section defines no account "de"`},
 		"amazon grant without a section": {amazonConfig("", "    accounts: [amazon/it]\n"), "account amazon/it: the config has no amazon section"},
+
+		"writes outside the accounts": {client("    accounts: [reddit/a]\n    writes: {reddit/b: [reddit_create_post]}\n"), "writes: account reddit/b is not in accounts"},
+		"writes of a bad account":     {client("    writes: {reddit: [reddit_create_post]}\n"), "is not <platform>/<account>"},
+		"empty approvals section":     {"approvals: {}\n", "approvals: public_url"},
+		"relative public_url":         {approvals("https://reach.example.test", "/reach"), "public_url"},
+		"public_url with a query":     {approvals("https://reach.example.test", "https://reach.example.test/?a=1"), "public_url"},
+		"ntfy url with a user":        {approvals("https://ntfy.example.test", "https://user:secret@ntfy.example.test"), "ntfy: url"},
+		"bad ntfy topic":              {approvals("reach_mcp-1", "a/b"), `topic "a/b"`},
+		"bad ntfy token_env":          {approvals("NTFY_TOKEN", "ntfy"), "token_env"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -68,7 +68,11 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	if err != nil {
 		return err
 	}
-	mcpHandler, err := server.NewMCPHandler(cfg.Clients, p.tools)
+	approvals, err := newApprovals(ctx, cfg, db, p.tools, deps.getenv, redactor, logger)
+	if err != nil {
+		return err
+	}
+	mcpHandler, err := server.NewMCPHandler(cfg.Clients, p.tools, approvals)
 	if err != nil {
 		return err
 	}
@@ -94,7 +98,7 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	defer cancel()
 	errs := make(chan error, 2)
 	go func() {
-		errs <- server.Serve(ctx, mcpLn, server.NewHTTPHandler(mcpHandler, db, logger), shutdownGrace, logger)
+		errs <- server.Serve(ctx, mcpLn, server.NewHTTPHandler(mcpHandler, db, approvals, logger), shutdownGrace, logger)
 	}()
 	go func() {
 		errs <- server.Serve(ctx, adminLn, server.NewAdminHandler(p.admins, logger), shutdownGrace, logger)
@@ -153,6 +157,24 @@ func newPlatforms(cfg *config.Config, mailAdapter *mail.Adapter, db *store.DB, l
 		p.admins["amazon"] = amazonAdapter
 	}
 	return p, nil
+}
+
+// newApprovals returns nil for a config without an approvals section.
+func newApprovals(ctx context.Context, cfg *config.Config, db *store.DB, all []server.Tool, getenv func(string) string, redactor *server.Redactor, logger *slog.Logger) (*server.Approvals, error) {
+	if cfg.Approvals == nil {
+		return nil, nil
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	var token string
+	if name := cfg.Approvals.Ntfy.TokenEnv; name != "" {
+		if token = getenv(name); token == "" {
+			return nil, fmt.Errorf("approvals: the ntfy token in %s is unset or empty", name)
+		}
+		redactor.Add(token)
+	}
+	return server.NewApprovals(ctx, db, *cfg.Approvals, token, cfg.Clients, all, logger)
 }
 
 // newMailAdapter reads the API key of each mail Account from the environment,

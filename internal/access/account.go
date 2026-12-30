@@ -21,6 +21,7 @@ type Grant struct {
 	toolsets map[string]bool
 	accounts map[string][]string
 	defaults map[string]string
+	writes   map[config.AccountRef][]string
 }
 
 // NewGrant builds the grant of a Client that config.Parse validated.
@@ -30,6 +31,7 @@ func NewGrant(c config.Client) *Grant {
 		toolsets: map[string]bool{},
 		accounts: map[string][]string{},
 		defaults: c.DefaultAccounts,
+		writes:   c.Writes,
 	}
 	for _, ts := range c.Toolsets {
 		g.toolsets[ts] = true
