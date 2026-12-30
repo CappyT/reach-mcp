@@ -8,15 +8,19 @@ Reddit, LinkedIn and Instagram work through the session cookies of your browser,
 
 ## Tools
 
-| Platform | Read | Analytics of your own account |
-| --- | --- | --- |
-| Reddit | feed, posts, comments, search, users, subreddits, wiki, posting requirements, inbox, subscriptions | posts, comments |
-| LinkedIn | feed, posts, comments, search, profiles, member posts, notifications | posts, overall content |
-| Instagram | profiles, posts, comments, search, notifications | posts, account, audience (business or creator account) |
-| Mail (Stalwart) | messages, search, masked addresses | |
-| Amazon | product search, product details (amazon.it only, no login) | |
+| Platform | Read | Analytics of your own account | Write |
+| --- | --- | --- | --- |
+| Reddit | feed, posts, comments, search, users, subreddits, wiki, posting requirements, inbox, subscriptions, chats | posts, comments | posts, comments, chat messages, name and bio |
+| LinkedIn | feed, posts, comments, search, profiles, member posts, notifications, private messages | posts, overall content | posts, reposts, comments, private messages, headline, About text, positions, education, skills and certifications |
+| Instagram | profiles, posts, comments, search, notifications, private messages | posts, account, audience (business or creator account) | posts, captions, comments, private messages, name and bio |
+| Mail (Stalwart) | messages, search, masked addresses | | masked addresses |
+| Amazon | product search, product details (amazon.it only, no login) | | |
 
-All tools are read-only, except two mail tools that create and disable masked email addresses.
+The write tools are off until you enable them. When they are on, you approve each write before it goes out. The two mail tools that create and disable masked addresses need no approval.
+
+An Instagram post takes its pictures from public https URLs, as JPEG or PNG. The server cannot read a picture from your disk, and it does not rotate or resize one.
+
+Instagram can end a session that you imported from browser cookies when a tool writes with it. In our live test it refused the first profile edit and then rejected the cookies for reads too. Enable the Instagram write tools only on an account that you can log in to again.
 
 ## Use it on your computer
 
@@ -68,6 +72,17 @@ To see your accounts, run `~/.local/bin/reach-mcp account list --local`. If one 
 The cookies are in `~/Library/Application Support/reach-mcp` on macOS, `~/.config/reach-mcp` on Linux and `%LocalAppData%\reach-mcp` on Windows. They are not encrypted. On macOS and Linux only your user can read them. On Windows they have the permissions of the folder they are in. Delete the folder to remove them.
 
 You can open several sessions of your client at once: they share the accounts. The request rate is limited per session, so many busy sessions send more requests.
+
+### Let it write
+
+The local server only reads. To add the tools that post, send messages and edit profiles, start it with `--write`:
+
+```sh
+claude mcp remove --scope user reach
+claude mcp add --scope user reach -- ~/.local/bin/reach-mcp local --write
+```
+
+Before each write, the server asks you through the MCP client and shows the full text, the account and the recipient. Nothing goes out until you accept. The client must support MCP elicitation, as Claude Code does. In a client without it, every write fails with `not_approved`.
 
 ### Add a mailbox
 
@@ -144,18 +159,28 @@ amazon:
     - name: it
       marketplace: IT
 
+# Optional. How you approve a write of a client that cannot ask you itself.
+approvals:
+  public_url: https://reach.example.com # address of this server for your phone
+  ntfy:
+    url: https://ntfy.sh
+    topic: reach-3f9c1b
+    token_env: NTFY_TOKEN # optional: environment variable that holds the token
+
 # One entry per MCP client. Accounts are <platform>/<name>.
 clients:
   - name: claude-code
     token_sha256: "d15b97b10e14b8861eaef70a7eb0c7741daef8e83bd8f7e9b117a8a34b6cc1bb"
     accounts: ["reddit/JDoe42", "linkedin/jane-doe", "instagram/brand", "amazon/it"]
-    toolsets: [read]
+    toolsets: [read, dm, publish]
+    writes: # the tools that may write as each account, after your approval
+      reddit/JDoe42: [reddit_create_post, reddit_create_comment]
   - name: watcher
     token_sha256: "7d860e0693ddd6ba617a8ddee809bd80804097fcf797ff3856f3a9ced23caace"
     accounts: ["reddit/JDoe42", "reddit/JDoe42_alt", "mail/agents"]
     default_accounts: # required with two accounts on the same platform
       reddit: JDoe42
-    toolsets: [read, addresses] # addresses: the masked address tools
+    toolsets: [read, addresses]
   - name: opencode
     token_sha256: "60d3a99d03d451ccf71d719eb9bec79a28ab8b8d37591b5abac19727193eb1ed"
     accounts: ["amazon/it"]
@@ -170,6 +195,27 @@ limits:
   call_deadline: 25s
   body_cut: 4000      # characters kept of a long text
 ```
+
+The toolsets are:
+
+| Toolset | Tools |
+| --- | --- |
+| `read` | read everything except private messages |
+| `dm` | read private messages, and send them |
+| `publish` | posts, comments and profile edits |
+| `addresses` | create and disable masked email addresses |
+
+### Writes and approvals
+
+A tool that writes needs its toolset and an entry in `writes`. Then each call needs your approval:
+
+- A client that supports MCP elicitation shows you the question itself.
+- For any other client, the server sends a push to the [ntfy](https://ntfy.sh) topic of `approvals`. The push shows the full text and has the buttons Approve and Reject. The agent gets an id and reads the outcome later with `reach_get_pending_write`. A write expires after 24 hours.
+- Without an `approvals` section, those clients cannot write.
+
+The link in the push approves the write without a login, so whoever can read the topic can approve. Use a topic with access control, or a name that nobody can guess. The buttons call `public_url` from your phone, so the phone must reach it.
+
+The two tools for masked addresses need no approval.
 
 Make a token for each client and put its hash in `token_sha256`:
 
