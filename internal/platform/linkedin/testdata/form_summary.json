@@ -1,0 +1,105 @@
+{
+  "data": {
+    "identityDashProfileEditFormPagesByProfileEditFormType": {
+      "elements": [
+        {
+          "formTitle": {
+            "text": "Fake formTitle 1"
+          },
+          "formPageHeaderText": null,
+          "formSubtitle": null,
+          "deleteButtonText": null,
+          "profileFormResolutionResult": {
+            "basicProfileForm": {
+              "formElementGroups": [
+                {
+                  "title": null,
+                  "formElements": [
+                    {
+                      "title": {
+                        "text": "Fake title 2"
+                      },
+                      "required": false,
+                      "shouldAlwaysSendBackFormElementInput": true,
+                      "urn": "urn:li:fsd_profileEditFormElement:(SUMMARY,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/summary)",
+                      "input": {
+                        "formElementUrn": "urn:li:fsd_profileEditFormElement:(SUMMARY,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/summary)",
+                        "formElementInputValuesResolutionResults": [
+                          {
+                            "textInputValue": "Fake textInputValue 4"
+                          }
+                        ]
+                      },
+                      "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(SUMMARY,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/summary)",
+                      "formComponentResolutionResult": {
+                        "gaiTextFormComponent": {}
+                      }
+                    }
+                  ],
+                  "subtitle": null
+                },
+                {
+                  "title": "Fake title 5",
+                  "subtitle": {
+                    "text": "Fake subtitle 6"
+                  },
+                  "formElements": [
+                    {
+                      "title": null,
+                      "required": false,
+                      "urn": "urn:li:fsd_profileEditFormElement:(SUMMARY,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/highlightedSkills)",
+                      "input": {
+                        "formElementUrn": "urn:li:fsd_profileEditFormElement:(SUMMARY,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/highlightedSkills)",
+                        "formElementInputValuesResolutionResults": [
+                          {
+                            "entityInputValue": {
+                              "inputEntityName": "Fake inputEntityName 7",
+                              "inputEntityUrn": "urn:li:fsd_standardizedSkill:5008"
+                            }
+                          },
+                          {
+                            "entityInputValue": {
+                              "inputEntityName": "Fake inputEntityName 9",
+                              "inputEntityUrn": "urn:li:fsd_standardizedSkill:5010"
+                            }
+                          },
+                          {
+                            "entityInputValue": {
+                              "inputEntityName": "Fake inputEntityName 11",
+                              "inputEntityUrn": "urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,5012)"
+                            }
+                          },
+                          {
+                            "entityInputValue": {
+                              "inputEntityName": "Fake inputEntityName 13",
+                              "inputEntityUrn": "urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,5014)"
+                            }
+                          },
+                          {
+                            "entityInputValue": {
+                              "inputEntityName": "Fake inputEntityName 15",
+                              "inputEntityUrn": "urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,5016)"
+                            }
+                          }
+                        ]
+                      },
+                      "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(SUMMARY,urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,/highlightedSkills)",
+                      "formComponentResolutionResult": {
+                        "reorderableListFormComponent": {
+                          "description": null
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "subtitle": null,
+              "title": null
+            }
+          },
+          "hasRequiredFields": false
+        }
+      ]
+    }
+  }
+}

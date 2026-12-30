@@ -1,0 +1,301 @@
+{
+  "data": {
+    "messengerConversationsByCategory": {
+      "metadata": {
+        "nextCursor": "FAKEnextCursor=="
+      },
+      "elements": [
+        {
+          "notificationStatus": "ACTIVE",
+          "conversationParticipants": [
+            {
+              "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000101",
+              "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000101",
+              "memberBadgeType": "PREMIUM_PROFILE",
+              "participantType": {
+                "member": {
+                  "profileUrl": "https://www.linkedin.com/fake/2",
+                  "firstName": {
+                    "text": "Fake firstName 3"
+                  },
+                  "lastName": {
+                    "text": "Fake lastName 4"
+                  },
+                  "profilePicture": {
+                    "digitalmediaAsset": null,
+                    "artifacts": [
+                      {
+                        "width": 100,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 5",
+                        "height": 100
+                      },
+                      {
+                        "width": 400,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 6",
+                        "height": 400
+                      }
+                    ],
+                    "rootUrl": "https://www.linkedin.com/fake/7"
+                  },
+                  "distance": "DISTANCE_1",
+                  "headline": {
+                    "text": "Fake headline 8"
+                  }
+                }
+              },
+              "backendUrn": "urn:li:member:5009"
+            },
+            {
+              "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+              "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+              "memberBadgeType": "VERIFIED_PROFILE",
+              "participantType": {
+                "member": {
+                  "profileUrl": "https://www.linkedin.com/fake/11",
+                  "firstName": {
+                    "text": "Fake firstName 12"
+                  },
+                  "lastName": {
+                    "text": "Fake lastName 13"
+                  },
+                  "profilePicture": {
+                    "digitalmediaAsset": null,
+                    "artifacts": [
+                      {
+                        "width": 100,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 14",
+                        "height": 100
+                      },
+                      {
+                        "width": 200,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 15",
+                        "height": 200
+                      }
+                    ],
+                    "rootUrl": "https://www.linkedin.com/fake/16"
+                  },
+                  "distance": "SELF",
+                  "headline": {
+                    "text": "Fake headline 17"
+                  }
+                }
+              },
+              "backendUrn": "urn:li:member:5018"
+            }
+          ],
+          "unreadCount": 1,
+          "lastActivityAt": 1790000000000,
+          "title": null,
+          "backendUrn": "urn:li:messagingThread:5020-FAKE019",
+          "createdAt": 1790000060000,
+          "lastReadAt": null,
+          "entityUrn": "urn:li:msg_conversation:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5020-FAKE019)",
+          "categories": [
+            "INBOX",
+            "PRIMARY_INBOX"
+          ],
+          "state": null,
+          "read": false,
+          "groupChat": false,
+          "contentMetadata": null,
+          "conversationUrl": "https://www.linkedin.com/fake/21",
+          "headlineText": null,
+          "messages": {
+            "elements": [
+              {
+                "reactionSummaries": [],
+                "subject": null,
+                "body": {
+                  "text": "Fake body 22"
+                },
+                "originToken": null,
+                "backendUrn": "urn:li:messagingMessage:5020-FAKE023",
+                "deliveredAt": 1790000000000,
+                "actor": null,
+                "renderContentFallbackText": null,
+                "entityUrn": "urn:li:msg_message:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5020-FAKE023)",
+                "sender": {
+                  "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000101",
+                  "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000101"
+                },
+                "backendConversationUrn": "urn:li:messagingThread:5020-FAKE019",
+                "messageBodyRenderFormat": "DEFAULT",
+                "conversation": {
+                  "entityUrn": "urn:li:msg_conversation:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5020-FAKE019)"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "notificationStatus": "ACTIVE",
+          "conversationParticipants": [
+            {
+              "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000124",
+              "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000124",
+              "memberBadgeType": "PREMIUM_PROFILE",
+              "participantType": {
+                "member": {
+                  "profileUrl": "https://www.linkedin.com/fake/25",
+                  "firstName": {
+                    "text": "Fake firstName 26"
+                  },
+                  "lastName": {
+                    "text": "Fake lastName 27"
+                  },
+                  "profilePicture": {
+                    "digitalmediaAsset": null,
+                    "artifacts": [
+                      {
+                        "width": 800,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 28",
+                        "height": 800
+                      },
+                      {
+                        "width": 200,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 29",
+                        "height": 200
+                      }
+                    ],
+                    "rootUrl": "https://www.linkedin.com/fake/30"
+                  },
+                  "distance": "DISTANCE_1",
+                  "headline": {
+                    "text": "Fake headline 31"
+                  }
+                }
+              },
+              "backendUrn": "urn:li:member:5032"
+            },
+            {
+              "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+              "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+              "memberBadgeType": "VERIFIED_PROFILE",
+              "participantType": {
+                "member": {
+                  "profileUrl": "https://www.linkedin.com/fake/33",
+                  "firstName": {
+                    "text": "Fake firstName 12"
+                  },
+                  "lastName": {
+                    "text": "Fake lastName 13"
+                  },
+                  "profilePicture": {
+                    "digitalmediaAsset": null,
+                    "artifacts": [
+                      {
+                        "width": 100,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 14",
+                        "height": 100
+                      },
+                      {
+                        "width": 200,
+                        "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 15",
+                        "height": 200
+                      }
+                    ],
+                    "rootUrl": "https://www.linkedin.com/fake/38"
+                  },
+                  "distance": "SELF",
+                  "headline": {
+                    "text": "Fake headline 17"
+                  }
+                }
+              },
+              "backendUrn": "urn:li:member:5018"
+            }
+          ],
+          "unreadCount": 0,
+          "lastActivityAt": 1790000120000,
+          "title": null,
+          "backendUrn": "urn:li:messagingThread:5020-FAKE040",
+          "createdAt": 1790000180000,
+          "lastReadAt": 1790000240000,
+          "entityUrn": "urn:li:msg_conversation:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5020-FAKE040)",
+          "categories": [
+            "INBOX",
+            "PRIMARY_INBOX"
+          ],
+          "state": null,
+          "read": true,
+          "groupChat": false,
+          "contentMetadata": null,
+          "conversationUrl": "https://www.linkedin.com/fake/41",
+          "headlineText": null,
+          "messages": {
+            "elements": [
+              {
+                "reactionSummaries": [],
+                "subject": null,
+                "body": {
+                  "text": "Fake body 42"
+                },
+                "originToken": "Fake originToken 43",
+                "backendUrn": "urn:li:messagingMessage:5020-FAKE044",
+                "deliveredAt": 1790000120000,
+                "renderContentFallbackText": null,
+                "actor": {
+                  "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+                  "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+                  "memberBadgeType": "VERIFIED_PROFILE",
+                  "participantType": {
+                    "member": {
+                      "profileUrl": "https://www.linkedin.com/fake/45",
+                      "firstName": {
+                        "text": "Fake firstName 12"
+                      },
+                      "lastName": {
+                        "text": "Fake lastName 13"
+                      },
+                      "profilePicture": {
+                        "digitalmediaAsset": null,
+                        "artifacts": [
+                          {
+                            "width": 100,
+                            "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 14",
+                            "height": 100
+                          },
+                          {
+                            "width": 200,
+                            "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 15",
+                            "height": 200
+                          },
+                          {
+                            "width": 400,
+                            "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 50",
+                            "height": 400
+                          },
+                          {
+                            "width": 600,
+                            "fileIdentifyingUrlPathSegment": "Fake fileIdentifyingUrlPathSegment 51",
+                            "height": 600
+                          }
+                        ],
+                        "rootUrl": "https://www.linkedin.com/fake/52"
+                      },
+                      "distance": "SELF",
+                      "headline": {
+                        "text": "Fake headline 17"
+                      }
+                    }
+                  },
+                  "backendUrn": "urn:li:member:5018"
+                },
+                "entityUrn": "urn:li:msg_message:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5020-FAKE044)",
+                "sender": {
+                  "hostIdentityUrn": "urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001",
+                  "entityUrn": "urn:li:msg_messagingParticipant:urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001"
+                },
+                "backendConversationUrn": "urn:li:messagingThread:5020-FAKE040",
+                "messageBodyRenderFormat": "DEFAULT",
+                "conversation": {
+                  "entityUrn": "urn:li:msg_conversation:(urn:li:fsd_profile:ACoAAFAKE000000000000000000000000000001,5020-FAKE040)"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

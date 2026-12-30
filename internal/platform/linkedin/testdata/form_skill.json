@@ -1,0 +1,96 @@
+{
+  "data": {
+    "identityDashProfileEditFormPagesByProfileEditFormType": {
+      "elements": [
+        {
+          "formTitle": {
+            "text": "Fake formTitle 1"
+          },
+          "formPageHeaderText": {
+            "text": "Fake formTitle 1"
+          },
+          "formSubtitle": null,
+          "deleteButtonText": null,
+          "profileFormResolutionResult": {
+            "profileSkillAssociationForm": {
+              "endorsementsSection": null,
+              "skillAndAssociationSectionDependentFormElement": [],
+              "skillAssessmentSection": null,
+              "skillAndAssociationSection": {
+                "formElementGroups": [
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": {
+                          "text": "Fake title 3"
+                        },
+                        "required": true,
+                        "shouldAlwaysSendBackFormElementInput": false,
+                        "urn": "urn:li:fsd_profileEditFormElement:(SKILL_AND_ASSOCIATION,urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,-1),/name)",
+                        "input": null,
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(SKILL_AND_ASSOCIATION,urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,-1),/name)",
+                        "formComponentResolutionResult": {
+                          "singleTypeaheadEntityFormComponent": {
+                            "typeaheadType": "SKILL",
+                            "entityName": null,
+                            "disabled": false,
+                            "freeFormTextAllowed": true
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  },
+                  {
+                    "title": null,
+                    "formElements": [
+                      {
+                        "title": null,
+                        "required": false,
+                        "shouldAlwaysSendBackFormElementInput": true,
+                        "urn": "urn:li:fsd_profileEditFormElement:(SKILL_AND_ASSOCIATION,urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,-1),/followSkills)",
+                        "input": {
+                          "formElementUrn": "urn:li:fsd_profileEditFormElement:(SKILL_AND_ASSOCIATION,urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,-1),/followSkills)",
+                          "formElementInputValuesResolutionResults": [
+                            {
+                              "entityInputValue": {
+                                "inputEntityName": "Fake inputEntityName 5",
+                                "inputEntityUrn": null
+                              }
+                            }
+                          ]
+                        },
+                        "entityUrn": "urn:li:fsd_formElement:urn:li:fsd_profileEditFormElement:(SKILL_AND_ASSOCIATION,urn:li:fsd_skill:(ACoAAFAKE000000000000000000000000000001,-1),/followSkills)",
+                        "formComponentResolutionResult": {
+                          "checkboxFormComponent": {
+                            "textSelectableOptions": [
+                              {
+                                "optionUrn": null,
+                                "optionEnumString": null,
+                                "optionText": {
+                                  "text": "Fake inputEntityName 5"
+                                },
+                                "option": null
+                              }
+                            ],
+                            "exclusiveSelectableOption": null,
+                            "subtitle": null
+                          }
+                        }
+                      }
+                    ],
+                    "subtitle": null
+                  }
+                ],
+                "subtitle": null,
+                "title": null
+              }
+            }
+          },
+          "hasRequiredFields": true
+        }
+      ]
+    }
+  }
+}

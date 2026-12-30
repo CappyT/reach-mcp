@@ -41,15 +41,20 @@ func getProfile(ctx context.Context, c *call, in profileIn) (profileOut, error) 
 	if err != nil {
 		return profileOut{}, err
 	}
-	var p *profile.Profile
-	err = c.do(ctx, "profile.Profile", func(ctx context.Context, gc *gql.Client) (err error) {
-		p, err = profile.New(gc).Profile(ctx, member)
-		return err
-	})
+	p, err := c.profile(ctx, member)
 	if err != nil {
 		return profileOut{}, err
 	}
 	return profileOut{Untrusted: true, Profile: newProfile(p, c.a.limits.BodyCut)}, nil
+}
+
+func (c *call) profile(ctx context.Context, member string) (*profile.Profile, error) {
+	var p *profile.Profile
+	err := c.do(ctx, "profile.Profile", func(ctx context.Context, gc *gql.Client) (err error) {
+		p, err = profile.New(gc).Profile(ctx, member)
+		return err
+	})
+	return p, err
 }
 
 func getMemberPosts(ctx context.Context, c *call, in memberPostsIn) (postsOut, error) {

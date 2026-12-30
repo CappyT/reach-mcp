@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 
+	golinkedin "github.com/CappyT/go-linkedin"
 	"github.com/CappyT/go-linkedin/gql"
 	"github.com/CappyT/go-linkedin/model"
 	"github.com/CappyT/go-linkedin/profile"
@@ -49,6 +50,11 @@ type call struct {
 // Session: one throttle token, then fn. op is the name of the go-linkedin
 // function. A dead or unknown Account fails first, without a token.
 func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, gc *gql.Client) error) error {
+	return c.doSession(ctx, op, func(ctx context.Context, sess *golinkedin.Session) error { return fn(ctx, sess.GQL()) })
+}
+
+// doSession is do for a function that needs more of the Session.
+func (c *call) doSession(ctx context.Context, op string, fn func(ctx context.Context, sess *golinkedin.Session) error) error {
 	s := c.a.sessions
 	if _, err := s.session(ctx, c.account); err != nil {
 		return err
@@ -60,7 +66,7 @@ func (c *call) do(ctx context.Context, op string, fn func(ctx context.Context, g
 		if err != nil {
 			return err
 		}
-		err = fn(ctx, sess.GQL())
+		err = fn(ctx, sess)
 		c.logCall(ctx, op, err)
 		switch {
 		case err == nil:
@@ -103,8 +109,13 @@ func (c *call) member(ctx context.Context, ref string) (string, error) {
 // the Client's grant resolves from the account argument. enums lists the
 // values of the arguments that take a fixed set.
 func addTool[In server.AccountArg, Out any](a *Adapter, name, description string, enums map[string][]any, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	return addToolIn(a, "read", name, description, enums, h)
+}
+
+// addToolIn is addTool for a Read tool of another Toolset.
+func addToolIn[In server.AccountArg, Out any](a *Adapter, toolset, name, description string, enums map[string][]any, h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
 	spec := server.ToolSpec{
-		Name: name, Description: description, Platform: platform, Toolset: "read", Logger: a.logger,
+		Name: name, Description: description, Platform: platform, Toolset: toolset, Logger: a.logger,
 		Shape: func(tool *mcp.Tool) {
 			s := server.SchemaFor[In]()
 			for arg, values := range enums {
@@ -160,6 +171,15 @@ func (p pageToken) next(o *model.PageOptions) string {
 	return tools.EncodePageToken(p)
 }
 
+// at returns the token of the page at cursor, or "" when cursor is empty.
+func (p pageToken) at(cursor string) string {
+	if cursor == "" {
+		return ""
+	}
+	p.Token = cursor
+	return tools.EncodePageToken(p)
+}
+
 // Tools returns every LinkedIn tool of this build.
 func (a *Adapter) Tools() []server.Tool {
 	return []server.Tool{
@@ -172,5 +192,15 @@ func (a *Adapter) Tools() []server.Tool {
 		a.notificationsTool(),
 		a.postStatsTool(),
 		a.contentStatsTool(),
+		a.conversationsTool(),
+		a.messagesTool(),
+		a.sendMessageTool(),
+		a.createPostTool(),
+		a.editPostTool(),
+		a.deletePostTool(),
+		a.createCommentTool(),
+		a.updateProfileTool(),
+		a.profileFormTool(),
+		a.saveProfileFormTool(),
 	}
 }

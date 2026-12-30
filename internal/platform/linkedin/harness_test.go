@@ -2,6 +2,7 @@ package linkedin
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -49,6 +50,18 @@ const (
 	qAnalytics     = "voyagerPremiumDashAnalyticsView.ab97af23a48cbec73287fea91750a096"
 	qBreakdown     = "voyagerPremiumDashAnalyticsCard.2e915719976e3a1fa7e71749f9812c4f"
 	qContent       = "voyagerPremiumDashLibraView.f007e183eb7acb47ad18eced7442c1eb"
+	qInbox         = "voyagerMessagingDashMessengerConversations.7dc50d3efc3953190125aca9c05f0af6"
+	qRecipients    = "voyagerMessagingDashMessengerConversations.676f7f56a71a6d38fac941d85d9fe7b1"
+	qMessages      = "voyagerMessagingDashMessengerMessages.2e34c43cb6e2027955d616ce4abaf8ef"
+	qOlderMessages = "voyagerMessagingDashMessengerMessages.7cde5843a127bbecc3de900d3894a74a"
+	qCreatePost    = "voyagerContentcreationDashShares.b204104430581f83625ea92a74bf7aa4"
+	qEditPost      = "voyagerContentcreationDashShares.14eb3970f345c9c1128e0d57197cbf55"
+	qDeletePost    = "voyagerContentcreationDashShares.3f82a2271a8c6a93dae7661d0e57ed26"
+	qCreateComment = "voyagerSocialDashNormComments.cd3d2a3fd6c9b2881c7cac32847ec05e"
+	qEditForm      = "voyagerIdentityDashProfileEditFormPages.36b7b4c4d54b19d1676e46838b13f994"
+	qSaveForm      = "voyagerIdentityDashProfileEditFormPages.fb01e592800953eaa728cb21241a8323"
+	// aSend is the action of a request without a query id.
+	aSend = "createMessage"
 )
 
 // reply is one answer of the fake LinkedIn.
@@ -96,7 +109,9 @@ type request struct {
 	queryID string
 	// variables is the raw value of the query string.
 	variables string
-	cookie    string
+	// body is what a write sent.
+	body   string
+	cookie string
 }
 
 // fakeLinkedIn is the RoundTripper behind the go-linkedin client. It answers
@@ -125,7 +140,15 @@ func (f *fakeLinkedIn) sent() []request {
 func (f *fakeLinkedIn) RoundTrip(r *http.Request) (*http.Response, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	req := request{queryID: r.URL.Query().Get("queryId"), cookie: r.Header.Get("Cookie")}
+	q := r.URL.Query()
+	req := request{queryID: cmp.Or(q.Get("queryId"), q.Get("action")), cookie: r.Header.Get("Cookie")}
+	if r.Body != nil {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			return nil, err
+		}
+		req.body = string(body)
+	}
 	for pair := range strings.SplitSeq(r.URL.RawQuery, "&") {
 		if v, ok := strings.CutPrefix(pair, "variables="); ok {
 			req.variables = v
