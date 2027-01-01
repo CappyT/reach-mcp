@@ -52,19 +52,29 @@ func runAccountImport(ctx context.Context, o accountImportOptions, in io.Reader,
 	if err != nil {
 		return err
 	}
-	u := adminBaseURL + "/accounts/" + url.PathEscape(o.Platform) + "/" + url.PathEscape(o.Account)
-	body, err := adminCall(ctx, o.AdminSocket, http.MethodPost, u, strings.NewReader(cookie))
+	stored, err := adminImport(ctx, o.AdminSocket, o.Platform, o.Account, cookie)
 	if err != nil {
 		return fmt.Errorf("account import: %w", err)
+	}
+	_, err = fmt.Fprintln(out, stored)
+	return err
+}
+
+// adminImport hands a cookie to the running server and returns the name of the
+// stored Account.
+func adminImport(ctx context.Context, socket, platform, account, cookie string) (string, error) {
+	u := adminBaseURL + "/accounts/" + url.PathEscape(platform) + "/" + url.PathEscape(account)
+	body, err := adminCall(ctx, socket, http.MethodPost, u, strings.NewReader(cookie))
+	if err != nil {
+		return "", err
 	}
 	var res struct {
 		Account string `json:"account"`
 	}
 	if err := json.Unmarshal(body, &res); err != nil {
-		return fmt.Errorf("account import: decode answer: %w", err)
+		return "", fmt.Errorf("decode answer: %w", err)
 	}
-	_, err = fmt.Fprintln(out, res.Account)
-	return err
+	return res.Account, nil
 }
 
 func runAccountList(ctx context.Context, o accountListOptions, out io.Writer) error {

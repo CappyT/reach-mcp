@@ -14,6 +14,9 @@ import (
 	goinstagram "github.com/CappyT/go-instagram"
 	golinkedin "github.com/CappyT/go-linkedin"
 	greddit "github.com/CappyT/go-reddit"
+	gotelegram "github.com/CappyT/go-telegram"
+	gotwitter "github.com/CappyT/go-twitter"
+	goyoutube "github.com/CappyT/go-youtube"
 
 	"github.com/CappyT/reach-mcp/internal/config"
 	"github.com/CappyT/reach-mcp/internal/platform/amazon"
@@ -21,6 +24,9 @@ import (
 	"github.com/CappyT/reach-mcp/internal/platform/linkedin"
 	"github.com/CappyT/reach-mcp/internal/platform/mail"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit"
+	"github.com/CappyT/reach-mcp/internal/platform/telegram"
+	"github.com/CappyT/reach-mcp/internal/platform/twitter"
+	"github.com/CappyT/reach-mcp/internal/platform/youtube"
 	"github.com/CappyT/reach-mcp/internal/server"
 	"github.com/CappyT/reach-mcp/internal/store"
 )
@@ -29,15 +35,18 @@ import (
 const shutdownGrace = 20 * time.Second
 
 // serveDeps holds what tests replace: the log destination, the Reddit,
-// LinkedIn and Instagram endpoints, the environment, and a hook that learns
-// the bound MCP address.
+// LinkedIn, Instagram, YouTube, Telegram and X endpoints, the environment, and
+// a hook that learns the bound MCP address.
 type serveDeps struct {
 	logOut        io.Writer
 	redditOpts    []greddit.Option
 	linkedinOpts  []golinkedin.Option
 	instagramOpts []goinstagram.Option
-	// getenv reads the API key variables of the mail Accounts. A nil getenv
-	// selects os.Getenv.
+	youtubeOpts   []goyoutube.Option
+	telegramOpts  []gotelegram.Option
+	twitterOpts   []gotwitter.Option
+	// getenv reads the API key variables of the mail Accounts and the api_id of
+	// a Telegram login. A nil getenv selects os.Getenv.
 	getenv func(string) string
 	ready  func(mcpAddr string)
 }
@@ -68,6 +77,7 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	if err != nil {
 		return err
 	}
+	defer p.close()
 	approvals, err := newApprovals(ctx, cfg, db, p.tools, deps.getenv, redactor, logger)
 	if err != nil {
 		return err
@@ -96,6 +106,11 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	dropped := make(chan struct{})
+	go func() {
+		defer close(dropped)
+		server.DropExpiredPictures(ctx, db, logger)
+	}()
 	errs := make(chan error, 2)
 	go func() {
 		errs <- server.Serve(ctx, mcpLn, server.NewHTTPHandler(mcpHandler, db, approvals, logger), shutdownGrace, logger)
@@ -108,6 +123,7 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	err = <-errs
 	cancel()
 	err = errors.Join(err, <-errs)
+	<-dropped
 	logger.LogAttrs(context.WithoutCancel(ctx), slog.LevelInfo, "stopped")
 	return err
 }
@@ -117,6 +133,8 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 type platforms struct {
 	tools  []server.Tool
 	admins map[string]server.AccountAdmin
+	// close ends the connections that outlive a call.
+	close func()
 }
 
 func newPlatforms(cfg *config.Config, mailAdapter *mail.Adapter, db *store.DB, logger *slog.Logger, redactor *server.Redactor, deps serveDeps) (*platforms, error) {
@@ -136,13 +154,29 @@ func newPlatforms(cfg *config.Config, mailAdapter *mail.Adapter, db *store.DB, l
 	if err != nil {
 		return nil, fmt.Errorf("instagram: %w", err)
 	}
+	youtubeSessions, err := youtube.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.youtubeOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("youtube: %w", err)
+	}
+	telegramSessions, err := telegram.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.telegramOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("telegram: %w", err)
+	}
+	twitterSessions, err := twitter.NewSessions(db, cfg.Limits, logger, redactor.Add, nil, deps.twitterOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("x: %w", err)
+	}
 	p := &platforms{
 		tools: slices.Concat(
 			redditAdapter.Tools(),
 			linkedin.NewAdapter(linkedinSessions, cfg.Limits, logger).Tools(),
 			instagram.NewAdapter(instagramSessions, cfg.Limits, logger).Tools(),
+			youtube.NewAdapter(youtubeSessions, cfg.Limits, logger).Tools(),
+			telegram.NewAdapter(telegramSessions, cfg.Limits, logger).Tools(),
+			twitter.NewAdapter(twitterSessions, cfg.Limits, logger).Tools(),
 		),
-		admins: map[string]server.AccountAdmin{"reddit": redditSessions, "linkedin": linkedinSessions, "instagram": instagramSessions},
+		admins: map[string]server.AccountAdmin{"reddit": redditSessions, "linkedin": linkedinSessions, "instagram": instagramSessions, "youtube": youtubeSessions, "telegram": telegramSessions, "x": twitterSessions},
+		close:  telegramSessions.Close,
 	}
 	if mailAdapter != nil {
 		p.tools = append(p.tools, mailAdapter.Tools()...)

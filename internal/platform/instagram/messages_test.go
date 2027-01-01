@@ -95,7 +95,7 @@ func TestSendMessage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var out Sent
 			asked := s.Write(t, "instagram_send_message", tc.args, &out)
-			if asked != "instagram/brand: message to @alice.fake (Alice Fake)\n\nhi there" {
+			if asked != "instagram/brand: message to @alice.fake (\"Alice Fake\")\n\nhi there" {
 				t.Errorf("the Owner saw %q", asked)
 			}
 			if form := h.lastSent(); form.Get(tc.field) != tc.value || form.Get("text") != "hi there" {

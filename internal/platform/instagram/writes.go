@@ -31,18 +31,38 @@ const (
 	quoteCut = 300
 )
 
+// pin is the target that the Owner approved. A username can get another owner
+// before the write, and the address of a picture can serve another one.
+type pin struct {
+	// User or Thread receives a message.
+	User   string `json:"user,omitempty"`
+	Thread string `json:"thread,omitempty"`
+	// Media is the id of a post with the id of its owner. Post names it in the
+	// result.
+	Media string  `json:"media,omitempty"`
+	Post  Written `json:"post,omitzero"`
+	// Pictures are the digests of the pictures of a new post, in order.
+	Pictures []string `json:"pictures,omitempty"`
+	// Old is the digest of the texts that an edit replaces.
+	Old string `json:"old,omitempty"`
+}
+
+func pinPost(m *model.Media) pin {
+	return pin{Media: m.ID, Post: Written{ID: m.PK.String(), URL: postURL(*m)}}
+}
+
 // addWriteTool returns a tool that runs h after the Owner approved the text of
-// describe.
+// describe. h acts on the pin and never looks up a user or a post.
 func addWriteTool[In server.AccountArg, Out any](a *Adapter, spec server.ToolSpec, deadline time.Duration,
-	describe func(ctx context.Context, c *call, in In) (string, error),
-	h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	describe func(ctx context.Context, c *call, in In) (string, pin, error),
+	h func(ctx context.Context, c *call, in In, p pin) (Out, error)) server.Tool {
 	spec.Platform, spec.Logger = platform, a.logger
-	return server.AddWriteTool(spec, deadline, a.mapWriteError,
-		func(ctx context.Context, c server.Call, in In) (string, error) {
+	return server.AddPinnedWriteTool(spec, deadline, a.mapWriteError,
+		func(ctx context.Context, c server.Call, in In) (string, pin, error) {
 			return describe(ctx, &call{a: a, account: c.Account}, in)
 		},
-		func(ctx context.Context, c server.Call, in In) (Out, error) {
-			return h(ctx, &call{a: a, account: c.Account}, in)
+		func(ctx context.Context, c server.Call, in In, p pin) (Out, error) {
+			return h(ctx, &call{a: a, account: c.Account}, in, p)
 		})
 }
 
@@ -100,26 +120,31 @@ func (a *Adapter) createPostTool() server.Tool {
 			tool.InputSchema = s
 		},
 	}, uploadDeadline,
-		func(ctx context.Context, c *call, in createPostIn) (string, error) {
+		func(ctx context.Context, c *call, in createPostIn) (string, pin, error) {
 			var b strings.Builder
+			var p pin
 			fmt.Fprintf(&b, "new post with %d picture(s)\n", len(in.ImageURLs))
 			for _, u := range in.ImageURLs {
 				img, err := c.a.fetchImage(ctx, u)
 				if err != nil {
-					return "", err
+					return "", pin{}, err
 				}
-				fmt.Fprintf(&b, "\n%s (%dx%d)", u, img.Width, img.Height)
+				p.Pictures = append(p.Pictures, server.PinPicture(ctx, img.JPEG))
+				fmt.Fprintf(&b, "\n%q (%dx%d)", u, img.Width, img.Height)
 			}
 			if in.Caption != "" {
 				b.WriteString("\n\n" + in.Caption)
 			}
-			return b.String(), nil
+			return b.String(), p, nil
 		},
-		func(ctx context.Context, c *call, in createPostIn) (Written, error) {
+		func(ctx context.Context, c *call, in createPostIn, p pin) (Written, error) {
 			var pictures [][]byte
-			for _, u := range in.ImageURLs {
+			for i, u := range in.ImageURLs {
 				img, err := c.a.fetchImage(ctx, u)
 				if err != nil {
+					return Written{}, err
+				}
+				if err := server.CheckPicture(p.Pictures[i], img.JPEG); err != nil {
 					return Written{}, err
 				}
 				pictures = append(pictures, img.JPEG)
@@ -146,6 +171,10 @@ type editPostIn struct {
 	Caption string `json:"caption" jsonschema:"new caption; it replaces the whole old one, and an empty one removes it"`
 }
 
+func (in editPostIn) changes(m *model.Media) server.Changes {
+	return server.Changes{{Label: "Caption", Old: caption(m), New: &in.Caption}}
+}
+
 func (a *Adapter) editPostTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name: "instagram_edit_post", Description: editPostDescription, Toolset: toolsetPublish, Destructive: true, Idempotent: true,
@@ -155,25 +184,30 @@ func (a *Adapter) editPostTool() server.Tool {
 			tool.InputSchema = s
 		},
 	}, a.limits.CallDeadline,
-		func(ctx context.Context, c *call, in editPostIn) (string, error) {
+		func(ctx context.Context, c *call, in editPostIn) (string, pin, error) {
 			m, err := c.ownPost(ctx, in.Post)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			var b strings.Builder
-			b.WriteString("edit the post " + postURL(*m))
-			server.DescribeChange(&b, "Caption", caption(m), &in.Caption)
-			return b.String(), nil
+			p, changes := pinPost(m), in.changes(m)
+			p.Old = changes.Pin()
+			return "edit the post " + postURL(*m) + changes.String(), p, nil
 		},
-		func(ctx context.Context, c *call, in editPostIn) (Written, error) {
-			m, err := c.ownPost(ctx, in.Post)
+		func(ctx context.Context, c *call, in editPostIn, p pin) (Written, error) {
+			err := server.CheckOld(p.Old, "post", func() (server.Changes, error) {
+				m, err := c.post(ctx, p.Post.URL)
+				if err != nil {
+					return nil, err
+				}
+				return in.changes(m), nil
+			})
 			if err != nil {
 				return Written{}, err
 			}
 			err = c.do(ctx, opEditCaption, func(ctx context.Context, sess *goinstagram.Session) error {
-				return sess.Media().EditCaption(ctx, m.ID, in.Caption)
+				return sess.Media().EditCaption(ctx, p.Media, in.Caption)
 			})
-			return Written{ID: m.PK.String(), URL: postURL(*m)}, err
+			return p.Post, err
 		})
 }
 
@@ -181,22 +215,18 @@ func (a *Adapter) deletePostTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name: "instagram_delete_post", Description: deletePostDescription, Toolset: toolsetPublish, Destructive: true, Idempotent: true,
 	}, a.limits.CallDeadline,
-		func(ctx context.Context, c *call, in postIn) (string, error) {
+		func(ctx context.Context, c *call, in postIn) (string, pin, error) {
 			m, err := c.ownPost(ctx, in.Post)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			return "delete the post " + describePost(m), nil
+			return "delete the post " + describePost(m), pinPost(m), nil
 		},
-		func(ctx context.Context, c *call, in postIn) (Written, error) {
-			m, err := c.ownPost(ctx, in.Post)
-			if err != nil {
-				return Written{}, err
-			}
-			err = c.do(ctx, opDeletePost, func(ctx context.Context, sess *goinstagram.Session) error {
-				return sess.Media().Delete(ctx, m.ID)
+		func(ctx context.Context, c *call, _ postIn, p pin) (Written, error) {
+			err := c.do(ctx, opDeletePost, func(ctx context.Context, sess *goinstagram.Session) error {
+				return sess.Media().Delete(ctx, p.Media)
 			})
-			return Written{ID: m.PK.String()}, err
+			return Written{ID: p.Post.ID}, err
 		})
 }
 
@@ -211,35 +241,31 @@ func (a *Adapter) createCommentTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name: "instagram_create_comment", Description: createCommentDescription, Toolset: toolsetPublish,
 	}, a.limits.CallDeadline,
-		func(ctx context.Context, c *call, in createCommentIn) (string, error) {
+		func(ctx context.Context, c *call, in createCommentIn) (string, pin, error) {
 			if strings.TrimSpace(in.Text) == "" {
-				return "", tools.Invalid("text is empty")
+				return "", pin{}, tools.Invalid("text is empty")
 			}
 			if in.ReplyTo != "" && !numeric.MatchString(in.ReplyTo) {
-				return "", tools.Invalid("reply_to is not a numeric id")
+				return "", pin{}, tools.Invalid("reply_to is not a numeric id")
 			}
 			m, err := c.post(ctx, in.Post)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
 			target := "comment on the post " + describePost(m)
 			if in.ReplyTo != "" {
 				parent, err := c.comment(ctx, m, in.ReplyTo)
 				if err != nil {
-					return "", err
+					return "", pin{}, err
 				}
-				target = fmt.Sprintf("reply to the comment of %s on the post %s\n%s", newAuthor(parent.User).Username, postURL(*m), quote(parent.Text))
+				target = fmt.Sprintf("reply to the comment of %s on the post %s\n%s", newAuthor(parent.User).Username, postURL(*m), tools.Quote(parent.Text, quoteCut))
 			}
-			return target + "\n\nComment:\n" + in.Text, nil
+			return target + "\n\nComment:\n" + in.Text, pinPost(m), nil
 		},
-		func(ctx context.Context, c *call, in createCommentIn) (Written, error) {
-			m, err := c.post(ctx, in.Post)
-			if err != nil {
-				return Written{}, err
-			}
+		func(ctx context.Context, c *call, in createCommentIn, p pin) (Written, error) {
 			var cm *model.Comment
-			err = c.do(ctx, opCreateComment, func(ctx context.Context, sess *goinstagram.Session) (err error) {
-				cm, err = sess.Comments().Add(ctx, m.ID, in.Text, comments.AddOptions{ReplyTo: in.ReplyTo})
+			err := c.do(ctx, opCreateComment, func(ctx context.Context, sess *goinstagram.Session) (err error) {
+				cm, err = sess.Comments().Add(ctx, p.Media, in.Text, comments.AddOptions{ReplyTo: in.ReplyTo})
 				return err
 			})
 			if err != nil {
@@ -248,7 +274,7 @@ func (a *Adapter) createCommentTool() server.Tool {
 			if cm == nil {
 				return Written{}, &tools.Error{Code: tools.CodeUpstream, Msg: "instagram accepted the comment and sent no comment back"}
 			}
-			return Written{ID: cm.PK.String(), URL: postURL(*m)}, nil
+			return Written{ID: cm.PK.String(), URL: p.Post.URL}, nil
 		})
 }
 
@@ -279,31 +305,38 @@ type updateProfileOut struct {
 	Bio  string `json:"bio"`
 }
 
+func (in updateProfileIn) changes(u *model.User) server.Changes {
+	return server.Changes{{Label: "Name", Old: u.FullName, New: in.Name}, {Label: "Bio", Old: u.Biography, New: in.Bio}}
+}
+
 func (a *Adapter) updateProfileTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name: "instagram_update_profile", Description: updateProfileDescription, Toolset: toolsetPublish, Destructive: true, Idempotent: true,
 	}, a.limits.CallDeadline,
-		func(ctx context.Context, c *call, in updateProfileIn) (string, error) {
+		func(ctx context.Context, c *call, in updateProfileIn) (string, pin, error) {
 			if in.Name == nil && in.Bio == nil {
-				return "", tools.Invalid("give name, bio, or both")
+				return "", pin{}, tools.Invalid("give name, bio, or both")
 			}
-			id, err := c.ownID(ctx)
+			u, err := c.ownProfile(ctx)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			u, err := c.profile(ctx, id)
-			if err != nil {
-				return "", err
-			}
-			var b strings.Builder
-			b.WriteString("edit the profile " + profileURL(u.Username))
-			server.DescribeChange(&b, "Name", u.FullName, in.Name)
-			server.DescribeChange(&b, "Bio", u.Biography, in.Bio)
-			return b.String(), nil
+			changes := in.changes(u)
+			return "edit the profile " + profileURL(u.Username) + changes.String(), pin{Old: changes.Pin()}, nil
 		},
-		func(ctx context.Context, c *call, in updateProfileIn) (updateProfileOut, error) {
+		func(ctx context.Context, c *call, in updateProfileIn, p pin) (updateProfileOut, error) {
+			err := server.CheckOld(p.Old, "profile", func() (server.Changes, error) {
+				u, err := c.ownProfile(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return in.changes(u), nil
+			})
+			if err != nil {
+				return updateProfileOut{}, err
+			}
 			var u *model.User
-			err := c.do(ctx, opEditProfile, func(ctx context.Context, sess *goinstagram.Session) (err error) {
+			err = c.do(ctx, opEditProfile, func(ctx context.Context, sess *goinstagram.Session) (err error) {
 				if in.Name == nil {
 					u, err = sess.Accounts().SetBiography(ctx, *in.Bio)
 				} else {
@@ -319,6 +352,14 @@ func (a *Adapter) updateProfileTool() server.Tool {
 			}
 			return updateProfileOut{Name: u.FullName, Bio: u.Biography}, nil
 		})
+}
+
+func (c *call) ownProfile(ctx context.Context) (*model.User, error) {
+	id, err := c.ownID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.profile(ctx, id)
 }
 
 // ownPost reads the post ref and fails when the Account did not write it.
@@ -347,15 +388,7 @@ func caption(m *model.Media) string {
 func describePost(m *model.Media) string {
 	out := fmt.Sprintf("%s of %s", postURL(*m), newAuthor(m.User).Username)
 	if text := caption(m); text != "" {
-		out += "\n" + quote(text)
+		out += "\n" + tools.Quote(text, quoteCut)
 	}
 	return out
-}
-
-func quote(text string) string {
-	text, cut := tools.Cut(text, quoteCut)
-	if cut {
-		text += " ..."
-	}
-	return "> " + strings.ReplaceAll(text, "\n", "\n> ")
 }

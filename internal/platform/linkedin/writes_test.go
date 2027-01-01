@@ -59,7 +59,7 @@ func TestCreatePost(t *testing.T) {
 	}
 
 	asked = s.Write(t, "linkedin_create_post", map[string]any{"repost": postLink, "visibility": "connections"}, &out)
-	wantText(t, asked, "repost of "+postLink+" of Fake text 17", "> Fake text 19", "Visible to: connections")
+	wantText(t, asked, "repost of "+postLink+" of \"Fake text 17\"", "> Fake text 19", "Visible to: connections")
 	entity = h.sentBody(t)["variables"].(map[string]any)["entity"].(map[string]any)
 	if entity["referencedUrn"] != shareURN || entity["visibilityDataUnion"].(map[string]any)["visibilityType"] != "CONNECTIONS_ONLY" {
 		t.Errorf("sent %v", entity)
@@ -76,7 +76,7 @@ func TestEditAndDeleteAnOwnPost(t *testing.T) {
 	h.fake.on(qDeletePost, mutated(`{"deleteContentcreationDashSharesByUrn":{"resourceKey":"x"}}`))
 	var out Written
 	asked := s.Write(t, "linkedin_edit_post", map[string]any{"post": postURN, "text": "New"}, &out)
-	wantText(t, asked, "edit the post "+postLink, "Text, now:\nFake text 19", "Text, new:\nNew")
+	wantText(t, asked, "edit the post "+postLink, "Text, now:\n> Fake text 19", "Text, new:\n> New")
 	entity := h.sentBody(t)["variables"].(map[string]any)["entity"].(map[string]any)
 	if entity["resourceKey"] != shareURN || out != (Written{URN: postURN, URL: postLink}) {
 		t.Errorf("sent %v, result %+v", entity, out)
@@ -108,7 +108,7 @@ func TestCreateComment(t *testing.T) {
 		t.Errorf("sent %v, result %+v", entity, out)
 	}
 	asked = s.Write(t, "linkedin_create_comment", map[string]any{"post": postURN, "text": "Nice", "reply_to": comment}, &out)
-	wantText(t, asked, "reply to the comment of Fake", "Post: "+postLink, "Comment:\nNice")
+	wantText(t, asked, "reply to the comment of \"Fake", "Post: "+postLink, "Comment:\nNice")
 	if entity := h.sentBody(t)["variables"].(map[string]any)["entity"].(map[string]any); entity["threadUrn"] != comment {
 		t.Errorf("sent %v", entity)
 	}
@@ -128,7 +128,7 @@ func TestUpdateProfile(t *testing.T) {
 
 	h.fake.on(qEditForm, fixture(t, "form_top_card.json"))
 	asked := s.Write(t, "linkedin_update_profile", map[string]any{"headline": "New headline"}, new(updateProfileOut))
-	wantText(t, asked, "Headline, now:\nFake", "Headline, new:\nNew headline")
+	wantText(t, asked, "Headline, now:\n> Fake", "Headline, new:\n> New headline")
 	if strings.Contains(asked, "About, ") {
 		t.Errorf("the Owner saw %q", asked)
 	}

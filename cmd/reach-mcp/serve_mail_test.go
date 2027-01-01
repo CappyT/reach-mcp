@@ -102,7 +102,7 @@ func TestServeWithMailListsTheAccountAndKeepsTheKeyOutOfTheLogs(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.String()), &rows); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].Platform != "mail" || rows[0].Name != "agents" {
+	if len(rows) != 2 || rows[0].Platform != "mail" || rows[0].Name != "agents" {
 		t.Errorf("account list = %s", out.String())
 	}
 	if strings.Contains(h.logs.String(), mailAPIKey) {

@@ -1,0 +1,1 @@
+ALTER TABLE pending_writes ADD COLUMN pin TEXT NOT NULL DEFAULT '';

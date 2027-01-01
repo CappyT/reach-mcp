@@ -31,16 +31,37 @@ type WriteCommon struct {
 // AccountName gives the account argument to the shared tool frame.
 func (c WriteCommon) AccountName() string { return c.Account }
 
+// pin is the target that the Owner approved. A username can get another owner
+// before the write, and the text of a flair another id.
+type pin struct {
+	// User or Conversation receives a message.
+	User         string `json:"user,omitempty"`
+	Conversation string `json:"conversation,omitempty"`
+	// Subreddit and Flair are the name and the flair id of a new post. Subreddit
+	// is empty for a post on the profile.
+	Subreddit string `json:"subreddit,omitempty"`
+	Flair     string `json:"flair,omitempty"`
+	// Thing is the post or comment to answer, edit or delete, and URL its link.
+	Thing string `json:"thing,omitempty"`
+	URL   string `json:"url,omitempty"`
+	// Profile is the id of the profile to edit.
+	Profile string `json:"profile,omitempty"`
+	// Old is the digest of the texts that an edit replaces.
+	Old string `json:"old,omitempty"`
+}
+
 // addWriteTool returns a tool that runs h after the Owner approved the text of
-// describe.
+// describe. h acts on the pin and never looks up what the arguments name.
 func addWriteTool[In server.AccountArg, Out any](a *Adapter, spec server.ToolSpec,
-	describe func(ctx context.Context, c *call, in In) (string, error),
-	h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	describe func(ctx context.Context, c *call, in In) (string, pin, error),
+	h func(ctx context.Context, c *call, in In, p pin) (Out, error)) server.Tool {
 	spec.Platform, spec.Logger = platform, a.logger
 	newCall := func(c server.Call) *call { return &call{a: a, account: c.Account, nsfw: true} }
-	return server.AddWriteTool(spec, a.limits.CallDeadline, a.mapError,
-		func(ctx context.Context, c server.Call, in In) (string, error) { return describe(ctx, newCall(c), in) },
-		func(ctx context.Context, c server.Call, in In) (Out, error) { return h(ctx, newCall(c), in) })
+	return server.AddPinnedWriteTool(spec, a.limits.CallDeadline, a.mapError,
+		func(ctx context.Context, c server.Call, in In) (string, pin, error) {
+			return describe(ctx, newCall(c), in)
+		},
+		func(ctx context.Context, c server.Call, in In, p pin) (Out, error) { return h(ctx, newCall(c), in, p) })
 }
 
 type createPostIn struct {
@@ -74,23 +95,30 @@ func (a *Adapter) createPostTool() server.Tool {
 	}, describePost, createPost)
 }
 
-func describePost(ctx context.Context, c *call, in createPostIn) (string, error) {
-	if _, err := submission(ctx, c, in); err != nil {
-		return "", err
+func describePost(ctx context.Context, c *call, in createPostIn) (string, pin, error) {
+	if err := in.check(); err != nil {
+		return "", pin{}, err
 	}
+	var p pin
 	target := "the profile u/" + c.account
 	if in.Subreddit != "" {
 		sub, err := c.subreddit(ctx, in.Subreddit)
 		if err != nil {
-			return "", err
+			return "", pin{}, err
 		}
-		target = "r/" + sub.Name
+		target, p.Subreddit = "r/"+sub.Name, sub.Name
+	}
+	if in.Flair != "" {
+		var err error
+		if p.Flair, err = c.flair(ctx, p.Subreddit, in.Flair); err != nil {
+			return "", pin{}, err
+		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "new post on %s\n\nTitle: %s", target, in.Title)
+	fmt.Fprintf(&b, "new post on %s\n\nTitle: %q", target, in.Title)
 	for _, f := range []struct{ label, value string }{{"Link", in.URL}, {"Flair", in.Flair}} {
 		if f.value != "" {
-			fmt.Fprintf(&b, "\n%s: %s", f.label, f.value)
+			fmt.Fprintf(&b, "\n%s: %q", f.label, f.value)
 		}
 	}
 	if in.NSFW {
@@ -102,70 +130,69 @@ func describePost(ctx context.Context, c *call, in createPostIn) (string, error)
 	if in.Body != "" {
 		b.WriteString("\n\n" + in.Body)
 	}
-	return b.String(), nil
+	return b.String(), p, nil
 }
 
-func createPost(ctx context.Context, c *call, in createPostIn) (Written, error) {
-	req, err := submission(ctx, c, in)
-	if err != nil {
-		return Written{}, err
+func createPost(ctx context.Context, c *call, in createPostIn, p pin) (Written, error) {
+	req := posts.SubmitRequest{Title: in.Title, Markdown: in.Body, URL: in.URL, NSFW: in.NSFW, Spoiler: in.Spoiler}
+	if p.Flair != "" {
+		req.Flair = &posts.Flair{ID: p.Flair}
 	}
-	var p *model.Post
-	err = c.do(ctx, "CreatePost", func(ctx context.Context, gc *gql.Client) (err error) {
+	var created *model.Post
+	err := c.do(ctx, "CreatePost", func(ctx context.Context, gc *gql.Client) (err error) {
 		if in.Subreddit == "" {
-			p, err = posts.SubmitProfile(ctx, gc, req)
+			created, err = posts.SubmitProfile(ctx, gc, req)
 		} else {
-			p, err = posts.Submit(ctx, gc, in.Subreddit, req)
+			created, err = posts.Submit(ctx, gc, p.Subreddit, req)
 		}
 		return err
 	})
 	if err != nil {
 		return Written{}, err
 	}
-	return Written{ID: p.ID, URL: "https://www.reddit.com/comments/" + strings.TrimPrefix(p.ID, "t3_")}, nil
+	return Written{ID: created.ID, URL: "https://www.reddit.com/comments/" + strings.TrimPrefix(created.ID, "t3_")}, nil
 }
 
-// submission checks in and resolves the name of its flair.
-func submission(ctx context.Context, c *call, in createPostIn) (posts.SubmitRequest, error) {
-	req := posts.SubmitRequest{Title: in.Title, Markdown: in.Body, URL: in.URL, NSFW: in.NSFW, Spoiler: in.Spoiler}
+func (in createPostIn) check() error {
 	if strings.TrimSpace(in.Title) == "" {
-		return req, tools.Invalid("title is empty")
+		return tools.Invalid("title is empty")
 	}
 	if in.Body != "" && in.URL != "" {
-		return req, tools.Invalid("a post takes a body or a url, and this one has both")
+		return tools.Invalid("a post takes a body or a url, and this one has both")
 	}
 	if in.URL != "" {
 		u, err := url.Parse(in.URL)
 		if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
-			return req, tools.Invalid("url is not an http or https URL")
+			return tools.Invalid("url is not an http or https URL")
 		}
 	}
-	if in.Flair == "" {
-		return req, nil
+	if in.Flair != "" && in.Subreddit == "" {
+		return tools.Invalid("flair needs a subreddit")
 	}
-	if in.Subreddit == "" {
-		return req, tools.Invalid("flair needs a subreddit")
-	}
+	return nil
+}
+
+// flair returns the id of the post flair of subreddit with this text.
+func (c *call) flair(ctx context.Context, subreddit, text string) (string, error) {
 	var templates []model.CommunityFlairTemplate
 	err := c.do(ctx, "GetFlairs", func(ctx context.Context, gc *gql.Client) (err error) {
-		templates, err = flair.PostTemplates(ctx, gc, in.Subreddit)
+		templates, err = flair.PostTemplates(ctx, gc, subreddit)
 		return err
 	})
 	if err != nil {
-		return req, err
+		return "", err
 	}
 	var names []string
 	for _, t := range templates {
 		if t.IsModOnly {
 			continue
 		}
-		if strings.EqualFold(t.Text, in.Flair) {
-			req.Flair = &posts.Flair{ID: t.ID}
-			return req, nil
+		if strings.EqualFold(t.Text, text) {
+			return t.ID, nil
 		}
 		names = append(names, t.Text)
 	}
-	return req, tools.Invalid(fmt.Sprintf("the subreddit has no post flair %q; it has %q", in.Flair, names))
+	return "", tools.Invalid(fmt.Sprintf("the subreddit has no post flair %q; it has %q", text, names))
 }
 
 type createCommentIn struct {
@@ -180,20 +207,20 @@ func (a *Adapter) createCommentTool() server.Tool {
 		Description: "Comment on a Reddit post or reply to a comment.",
 		Toolset:     toolsetPublish,
 	},
-		func(ctx context.Context, c *call, in createCommentIn) (string, error) {
+		func(ctx context.Context, c *call, in createCommentIn) (string, pin, error) {
 			if strings.TrimSpace(in.Body) == "" {
-				return "", tools.Invalid("body is empty")
+				return "", pin{}, tools.Invalid("body is empty")
 			}
 			parent, err := c.thing(ctx, in.ParentID)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			return fmt.Sprintf("reply to %s\n\n%s", parent, in.Body), nil
+			return fmt.Sprintf("reply to %s\n\n%s", parent, in.Body), pin{Thing: parent.id}, nil
 		},
-		func(ctx context.Context, c *call, in createCommentIn) (Written, error) {
+		func(ctx context.Context, c *call, in createCommentIn, p pin) (Written, error) {
 			var cm *model.Comment
 			err := c.do(ctx, "CreateComment", func(ctx context.Context, gc *gql.Client) (err error) {
-				cm, err = comments.Reply(ctx, gc, in.ParentID, in.Body)
+				cm, err = comments.Reply(ctx, gc, p.Thing, in.Body)
 				return err
 			})
 			if err != nil {
@@ -209,6 +236,10 @@ type editIn struct {
 	Body string `json:"body" jsonschema:"the new text, in Markdown; it replaces the whole old text"`
 }
 
+func (in editIn) changes(t thing) server.Changes {
+	return server.Changes{{Label: "Text", Old: t.text, New: &in.Body}}
+}
+
 func (a *Adapter) editTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name:        "reddit_edit",
@@ -217,33 +248,36 @@ func (a *Adapter) editTool() server.Tool {
 		Destructive: true,
 		Idempotent:  true,
 	},
-		func(ctx context.Context, c *call, in editIn) (string, error) {
+		func(ctx context.Context, c *call, in editIn) (string, pin, error) {
 			if strings.TrimSpace(in.Body) == "" {
-				return "", tools.Invalid("body is empty")
+				return "", pin{}, tools.Invalid("body is empty")
 			}
 			old, err := c.ownThing(ctx, in.ID)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
 			if old.link {
-				return "", tools.Invalid("a link post has no text to edit")
+				return "", pin{}, tools.Invalid("a link post has no text to edit")
 			}
-			return fmt.Sprintf("replace the text of %s\n\nNew text:\n%s", old, in.Body), nil
+			return fmt.Sprintf("replace the text of %s\n\nNew text:\n%s", old, in.Body), pin{Thing: old.id, URL: old.url, Old: in.changes(old).Pin()}, nil
 		},
-		func(ctx context.Context, c *call, in editIn) (Written, error) {
-			old, err := c.ownThing(ctx, in.ID)
+		func(ctx context.Context, c *call, in editIn, p pin) (Written, error) {
+			err := server.CheckOld(p.Old, "text", func() (server.Changes, error) {
+				now, err := c.thing(ctx, p.Thing)
+				return in.changes(now), err
+			})
 			if err != nil {
 				return Written{}, err
 			}
 			err = c.do(ctx, "Edit", func(ctx context.Context, gc *gql.Client) (err error) {
-				if old.isPost {
-					_, err = posts.Edit(ctx, gc, old.id, in.Body)
+				if isPost(p.Thing) {
+					_, err = posts.Edit(ctx, gc, p.Thing, in.Body)
 				} else {
-					_, err = comments.Edit(ctx, gc, old.id, in.Body)
+					_, err = comments.Edit(ctx, gc, p.Thing, in.Body)
 				}
 				return err
 			})
-			return Written{ID: old.id, URL: old.url}, err
+			return Written{ID: p.Thing, URL: p.URL}, err
 		})
 }
 
@@ -260,52 +294,47 @@ func (a *Adapter) deleteTool() server.Tool {
 		Destructive: true,
 		Idempotent:  true,
 	},
-		func(ctx context.Context, c *call, in deleteIn) (string, error) {
+		func(ctx context.Context, c *call, in deleteIn) (string, pin, error) {
 			old, err := c.ownThing(ctx, in.ID)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			return fmt.Sprintf("delete %s", old), nil
+			return fmt.Sprintf("delete %s", old), pin{Thing: old.id}, nil
 		},
-		func(ctx context.Context, c *call, in deleteIn) (Written, error) {
-			old, err := c.ownThing(ctx, in.ID)
-			if err != nil {
-				return Written{}, err
-			}
-			err = c.do(ctx, "Delete", func(ctx context.Context, gc *gql.Client) error {
-				if old.isPost {
-					return posts.Delete(ctx, gc, old.id)
+		func(ctx context.Context, c *call, _ deleteIn, p pin) (Written, error) {
+			err := c.do(ctx, "Delete", func(ctx context.Context, gc *gql.Client) error {
+				if isPost(p.Thing) {
+					return posts.Delete(ctx, gc, p.Thing)
 				}
-				return comments.Delete(ctx, gc, old.id)
+				return comments.Delete(ctx, gc, p.Thing)
 			})
-			return Written{ID: old.id}, err
+			return Written{ID: p.Thing}, err
 		})
 }
 
 // thing is a post or a comment that a write acts on.
 type thing struct {
 	id, author, place, title, text, url string
-	isPost, link                        bool
+	link                                bool
 }
+
+func isPost(id string) bool { return strings.HasPrefix(id, "t3_") }
 
 // String shows the thing to the Owner.
 func (t thing) String() string {
 	kind := "the comment"
-	if t.isPost {
+	if isPost(t.id) {
 		kind = "the post"
 	}
 	out := fmt.Sprintf("%s of u/%s in r/%s", kind, t.author, t.place)
-	if t.isPost {
+	if isPost(t.id) {
 		out += fmt.Sprintf(" %q", t.title)
 	} else if t.title != "" {
 		out += fmt.Sprintf(" on the post %q", t.title)
 	}
 	out += "\n" + t.url
-	if text, cut := tools.Cut(t.text, quoteCut); text != "" {
-		if cut {
-			text += " ..."
-		}
-		out += "\n> " + strings.ReplaceAll(text, "\n", "\n> ")
+	if t.text != "" {
+		out += "\n" + tools.Quote(t.text, quoteCut)
 	}
 	return out
 }
@@ -314,7 +343,7 @@ func (t thing) String() string {
 func (c *call) thing(ctx context.Context, id string) (thing, error) {
 	id = strings.TrimSpace(id)
 	switch {
-	case strings.HasPrefix(id, "t3_"):
+	case isPost(id):
 		var p *model.Post
 		err := c.do(ctx, "PostsByIds", func(ctx context.Context, gc *gql.Client) (err error) {
 			p, err = posts.Get(ctx, gc, id)
@@ -325,7 +354,7 @@ func (c *call) thing(ctx context.Context, id string) (thing, error) {
 		}
 		return thing{
 			id: p.ID, author: authorName(p.AuthorInfo), place: subredditName(p.Subreddit), title: p.Title,
-			text: markdown(p.Content), url: permalink(p.Permalink), isPost: true, link: !p.IsSelfPost,
+			text: markdown(p.Content), url: permalink(p.Permalink), link: !p.IsSelfPost,
 		}, nil
 	case strings.HasPrefix(id, "t1_"):
 		var cm *model.Comment

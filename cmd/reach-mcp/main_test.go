@@ -7,12 +7,12 @@ import (
 	"testing"
 )
 
-func TestHelpListsTheFourCommands(t *testing.T) {
+func TestHelpListsTheCommands(t *testing.T) {
 	var out strings.Builder
 	if err := run(t.Context(), []string{"--help"}, &out, io.Discard); err != nil {
 		t.Fatalf("run --help: %v", err)
 	}
-	for _, cmd := range []string{"serve", "account import", "account list", "token hash"} {
+	for _, cmd := range []string{"serve", "account import", "account login", "account list", "token hash"} {
 		if !strings.Contains(out.String(), "\n  "+cmd+" ") {
 			t.Errorf("usage does not list %q:\n%s", cmd, out.String())
 		}
@@ -79,6 +79,8 @@ func TestArgumentErrors(t *testing.T) {
 		"import without account":  {[]string{"account", "import", "reddit"}, "--account is required"},
 		"import without platform": {[]string{"account", "import", "--account", "a"}, "exactly one platform"},
 		"import two platforms":    {[]string{"account", "import", "reddit", "linkedin", "--account", "a"}, "exactly one platform"},
+		"login without account":   {[]string{"account", "login", "telegram"}, "--account is required"},
+		"login with cookies":      {[]string{"account", "login", "reddit", "--account", "a"}, "the only platform is telegram"},
 		"account without sub":     {[]string{"account"}, "a subcommand is required"},
 		"token without hash":      {[]string{"token"}, "the only subcommand is hash"},
 		"token hash with args":    {[]string{"token", "hash", "x"}, "takes no arguments"},

@@ -229,3 +229,15 @@ func TestUnauthenticatedRequestIsRefused(t *testing.T) {
 		t.Fatal("connect without a token succeeded")
 	}
 }
+
+func TestWritesOfTheAnonymousAccountAreRefused(t *testing.T) {
+	tool := Tool{Tool: access.Tool{Name: "youtube_create_post", Platform: "youtube", Toolset: "publish", Write: true, NeedsApproval: true}}
+	anonymous := config.AccountRef{Platform: "youtube", Name: config.AnonymousAccount}
+	_, err := NewMCPHandler([]config.Client{{
+		Name: "watcher", TokenSHA256: digest("w"), Accounts: []config.AccountRef{anonymous}, Toolsets: []string{"publish"},
+		Writes: map[config.AccountRef][]string{anonymous: {tool.Name}},
+	}}, []Tool{tool}, nil)
+	if err == nil || !strings.Contains(err.Error(), "no tool that writes as account youtube/anonymous") {
+		t.Errorf("err = %v", err)
+	}
+}

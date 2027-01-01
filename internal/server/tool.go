@@ -1,14 +1,11 @@
 package server
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/CappyT/reach-mcp/internal/access"
@@ -20,13 +17,13 @@ import (
 
 // ToolSpec describes one tool for AddTool or AddWriteTool, which sets the Write
 // flag of the registry entry. Destructive and Idempotent apply to a Write tool
-// only. Shape, when not nil, edits the tool before it is added: enums, bounds,
-// or a hand-written output schema for a type that jsonschema cannot infer.
-// Logger receives the warning for an error that no branch knows; a nil Logger
-// selects slog.Default().
+// only. Public is the flag of the registry entry. Shape, when not nil, edits
+// the tool before it is added: enums, bounds, or a hand-written output schema
+// for a type that jsonschema cannot infer. Logger receives the warning for an
+// error that no branch knows; a nil Logger selects slog.Default().
 type ToolSpec struct {
 	Name, Description, Platform, Toolset string
-	Destructive, Idempotent              bool
+	Destructive, Idempotent, Public      bool
 	Shape                                func(*mcp.Tool)
 	Logger                               *slog.Logger
 }
@@ -73,7 +70,7 @@ func AddUnattendedWriteTool[In AccountArg, Out any](spec ToolSpec, deadline time
 
 func addTool[In AccountArg, Out any](spec ToolSpec, write bool, deadline time.Duration, mapErr MapError,
 	h func(ctx context.Context, c Call, in In) (Out, error)) Tool {
-	info := access.Tool{Name: spec.Name, Platform: spec.Platform, Toolset: spec.Toolset, Write: write}
+	info := access.Tool{Name: spec.Name, Platform: spec.Platform, Toolset: spec.Toolset, Write: write, Public: spec.Public}
 	f := frame{spec: spec, info: info, deadline: deadline, mapErr: mapErr}
 	return Tool{
 		Tool: info,
@@ -88,10 +85,51 @@ func addTool[In AccountArg, Out any](spec ToolSpec, write bool, deadline time.Du
 
 // AddWriteTool returns the Write tool of spec, which runs only after an
 // Approval of the Owner. describe checks the arguments and returns the text
-// that the Owner approves: it must show everything that h then sends.
+// that the Owner approves: it must show everything that h then sends. When an
+// argument can lead to something else after the Approval, such as a username or
+// the address of a picture, use AddPinnedWriteTool.
 func AddWriteTool[In AccountArg, Out any](spec ToolSpec, deadline time.Duration, mapErr MapError,
 	describe func(ctx context.Context, c Call, in In) (string, error),
 	h func(ctx context.Context, c Call, in In) (Out, error)) Tool {
+	return addWriteTool(spec, deadline, mapErr,
+		func(ctx context.Context, c Call, in In) (string, json.RawMessage, error) {
+			text, err := describe(ctx, c, in)
+			return text, nil, err
+		},
+		func(ctx context.Context, c Call, in In, _ json.RawMessage) (Out, error) { return h(ctx, c, in) })
+}
+
+// AddPinnedWriteTool is AddWriteTool for a write whose arguments name its target
+// indirectly. describe also returns a pin: what the arguments lead to at that
+// moment, such as the id behind a username. The server keeps the pin with the
+// Approval, also across a restart, and h must act on the pin and not look the
+// arguments up again. Pin is a struct that survives JSON. No Client sees it or
+// can set it, and without it h does not run.
+func AddPinnedWriteTool[In AccountArg, Pin, Out any](spec ToolSpec, deadline time.Duration, mapErr MapError,
+	describe func(ctx context.Context, c Call, in In) (string, Pin, error),
+	h func(ctx context.Context, c Call, in In, pin Pin) (Out, error)) Tool {
+	return addWriteTool(spec, deadline, mapErr,
+		func(ctx context.Context, c Call, in In) (string, json.RawMessage, error) {
+			text, pin, err := describe(ctx, c, in)
+			if err != nil {
+				return "", nil, err
+			}
+			raw, err := json.Marshal(pin)
+			return text, raw, err
+		},
+		func(ctx context.Context, c Call, in In, raw json.RawMessage) (Out, error) {
+			var pin Pin
+			if err := json.Unmarshal(raw, &pin); err != nil {
+				var zero Out
+				return zero, notPinned(err)
+			}
+			return h(ctx, c, in, pin)
+		})
+}
+
+func addWriteTool[In AccountArg, Out any](spec ToolSpec, deadline time.Duration, mapErr MapError,
+	describe func(ctx context.Context, c Call, in In) (string, json.RawMessage, error),
+	h func(ctx context.Context, c Call, in In, pin json.RawMessage) (Out, error)) Tool {
 	info := access.Tool{Name: spec.Name, Platform: spec.Platform, Toolset: spec.Toolset, Write: true, NeedsApproval: true}
 	f := frame{spec: spec, info: info, deadline: deadline, mapErr: mapErr}
 	t := spec.tool(true)
@@ -102,20 +140,25 @@ func AddWriteTool[In AccountArg, Out any](spec ToolSpec, deadline time.Duration,
 	if err != nil {
 		panic("server: schema of " + spec.Name + ": " + err.Error())
 	}
+	run := func(ctx context.Context, g *access.Grant, in In, pin json.RawMessage) (any, error) {
+		out, err := runFrame(ctx, f, g, in, func(ctx context.Context, c Call, in In) (Out, error) { return h(ctx, c, in, pin) })
+		if err != nil {
+			return nil, unansweredWrite(spec.Platform, err)
+		}
+		return out, nil
+	}
 	return Tool{
 		Tool: info,
 		// The output type is any, so the tool has no output schema: a call that
 		// waits for an Approval answers with another shape.
 		Add: func(s *mcp.Server, g *access.Grant) {
 			mcp.AddTool(s, t, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
-				if !isApproved(ctx) {
+				pin, ok := approvedPin(ctx)
+				if !ok {
 					return nil, nil, &tools.Error{Code: tools.CodeNotApproved, Msg: "no Approval for this call"}
 				}
-				out, err := runFrame(ctx, f, g, in, h)
-				if err != nil {
-					return nil, nil, unansweredWrite(spec.Platform, err)
-				}
-				return nil, out, nil
+				out, err := run(ctx, g, in, pin)
+				return nil, out, err
 			})
 		},
 		preview: func(ctx context.Context, g *access.Grant, raw json.RawMessage) (preview, error) {
@@ -124,26 +167,29 @@ func AddWriteTool[In AccountArg, Out any](spec ToolSpec, deadline time.Duration,
 				return preview{}, err
 			}
 			return runFrame(ctx, f, g, in, func(ctx context.Context, c Call, in In) (preview, error) {
-				text, err := describe(ctx, c, in)
-				return preview{account: c.Account, text: spec.Platform + "/" + c.Account + ": " + text}, err
+				var pictures [][]byte
+				text, pin, err := describe(context.WithValue(ctx, picturesKey{}, &pictures), c, in)
+				return preview{account: c.Account, text: spec.Platform + "/" + c.Account + ": " + tools.Visible(text), pin: pin, pictures: pictures}, err
 			})
 		},
-		run: func(ctx context.Context, g *access.Grant, raw json.RawMessage) (any, error) {
+		run: func(ctx context.Context, g *access.Grant, raw, pin json.RawMessage) (any, error) {
 			in, err := decodeArgs[In](args, raw)
 			if err != nil {
 				return nil, err
 			}
-			out, err := runFrame(ctx, f, g, in, h)
-			if err != nil {
-				return nil, unansweredWrite(spec.Platform, err)
-			}
-			return out, nil
+			return run(ctx, g, in, pin)
 		},
 	}
 }
 
-// preview is what the Owner sees of a Write action before the Approval.
-type preview struct{ account, text string }
+// preview is what the Owner sees of a Write action before the Approval. pin is
+// the target behind the text, and nil for a tool without one. pictures holds the
+// JPEG files of the write, in order.
+type preview struct {
+	account, text string
+	pin           json.RawMessage
+	pictures      [][]byte
+}
 
 // frame is what every call of one tool shares.
 type frame struct {
@@ -158,11 +204,11 @@ func runFrame[In AccountArg, Out any](ctx context.Context, f frame, g *access.Gr
 	var zero Out
 	ctx, cancel := context.WithTimeout(ctx, f.deadline)
 	defer cancel()
-	account, err := g.ResolveAccount(f.spec.Platform, in.AccountName())
+	account, err := g.AccountFor(f.info, in.AccountName())
 	if err != nil {
 		return zero, err
 	}
-	if err := g.CheckWrite(f.info, account); err != nil {
+	if err := g.CheckAccount(f.info, account); err != nil {
 		return zero, err
 	}
 	out, err := h(ctx, Call{Client: g.Client, Account: account}, in)
@@ -201,19 +247,12 @@ func decodeArgs[In any](schema *jsonschema.Resolved, raw json.RawMessage) (In, e
 func unansweredWrite(platform string, err error) error {
 	_, lost := errors.AsType[*unknownError](err)
 	if (lost || errors.Is(err, context.DeadlineExceeded)) && !errors.Is(err, throttle.ErrBudgetWait) {
+		if _, ok := errors.AsType[*beforeWrite](err); ok {
+			return &tools.Error{Code: tools.CodeUpstream, Msg: platform + " did not answer a read before the write, and nothing was written: a retry is safe", Err: err}
+		}
 		return &tools.Error{Code: tools.CodeUpstream, Msg: platform + " did not answer: the write may have happened, so check before a retry", Err: err}
 	}
 	return err
-}
-
-// DescribeChange adds a field that a write changes to the text of an Approval,
-// with its old and its new value. A nil value stays as it is.
-func DescribeChange(b *strings.Builder, label, old string, value *string) {
-	if value == nil {
-		return
-	}
-	show := func(s string) string { return cmp.Or(s, "(empty)") }
-	fmt.Fprintf(b, "\n\n%s, now:\n%s\n%s, new:\n%s", label, show(old), label, show(*value))
 }
 
 // ToolError gives the error of a tool call its code. The text

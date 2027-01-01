@@ -102,6 +102,13 @@ type AccountRef struct {
 
 func (a AccountRef) String() string { return a.Platform + "/" + a.Name }
 
+// AnonymousAccount names the Account without a login that YouTube has next to
+// the Accounts of the Owner (ADR 0012).
+const AnonymousAccount = "anonymous"
+
+// Anonymous reports whether a is such an Account.
+func (a AccountRef) Anonymous() bool { return a.Platform == "youtube" && a.Name == AnonymousAccount }
+
 func (a *AccountRef) UnmarshalYAML(n *yaml.Node) error {
 	var s string
 	if err := n.Decode(&s); err != nil {
@@ -139,7 +146,7 @@ var DefaultLimits = Limits{
 const maxMaskedQuota = 10000
 
 // knownPlatforms lists the Platforms this build has an adapter for.
-var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true, "linkedin": true, "instagram": true}
+var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true, "linkedin": true, "instagram": true, "youtube": true, "telegram": true, "x": true}
 
 var (
 	label     = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -348,7 +355,10 @@ func (cl Client) validate() error {
 	}
 	perPlatform := map[string]int{}
 	for _, a := range cl.Accounts {
-		perPlatform[a.Platform]++
+		// A call without an account never picks the anonymous one over another.
+		if !a.Anonymous() {
+			perPlatform[a.Platform]++
+		}
 	}
 	for platform, name := range cl.DefaultAccounts {
 		if !slices.Contains(cl.Accounts, AccountRef{Platform: platform, Name: name}) {

@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,11 +140,43 @@ func parseMonth(s string) (*profile.Date, error) {
 	return &profile.Date{Year: t.Year()}, nil
 }
 
-func (v FormValue) String() string {
-	if v.Start != "" || v.End != "" {
-		return v.Start + " - " + v.End
+// describeValues shows the values of a form field in an Approval. A Client gives
+// the name and the urn of a choice separately, and LinkedIn links the entry to
+// the urn, so both are there. A text that stands alone keeps its lines, unless
+// its first character makes it look like a list of quoted values.
+func describeValues(values []profile.Value) string {
+	if len(values) == 1 && values[0].Text != "" && !strings.HasPrefix(values[0].Text, `"`) {
+		return values[0].Text
 	}
-	return cmp.Or(v.Text, v.Name, v.URN)
+	var out []string
+	for _, v := range values {
+		out = append(out, describeValue(v))
+	}
+	return strings.Join(out, ", ")
+}
+
+func describeValue(v profile.Value) string {
+	switch {
+	case v.Period != nil:
+		return dateString(v.Period.Start) + " - " + dateString(v.Period.End)
+	case v.Entity != nil && v.Entity.Name != "" && v.Entity.URN != "":
+		return fmt.Sprintf("%q (%q)", v.Entity.Name, v.Entity.URN)
+	case v.Entity != nil && v.Entity.URN != "":
+		return fmt.Sprintf("urn %q", v.Entity.URN)
+	case v.Entity != nil:
+		return strconv.Quote(v.Entity.Name)
+	case v.Bool != nil:
+		return strconv.FormatBool(*v.Bool)
+	case v.Integer != nil:
+		return strconv.Itoa(*v.Integer)
+	case v.Location != nil:
+		return fmt.Sprintf("place %q, postal code %q", v.Location.GeoURN, v.Location.PostalCode)
+	case v.URN != "":
+		return fmt.Sprintf("urn %q", v.URN)
+	case v.Text != "":
+		return strconv.Quote(v.Text)
+	}
+	return "a value of an unknown kind"
 }
 
 type profileFormIn struct {
@@ -249,43 +283,76 @@ func (a *Adapter) saveProfileFormTool() server.Tool {
 			s.Properties["changes"].MinItems = new(1)
 			tool.InputSchema = s
 		},
-	},
-		func(ctx context.Context, c *call, in saveProfileFormIn) (string, error) {
-			form, err := c.profileForm(ctx, in.Section, in.Entry)
-			if err != nil {
-				return "", err
-			}
-			if _, err := formChanges(form, in.Changes); err != nil {
-				return "", err
-			}
-			var b strings.Builder
-			if in.Entry == "" {
-				fmt.Fprintf(&b, "add a %s to the profile", in.Section)
-			} else {
-				fmt.Fprintf(&b, "edit a %s of the profile\n%s", in.Section, title(form))
-			}
-			for _, ch := range in.Changes {
-				f := field(form, ch.Field)
-				server.DescribeChange(&b, cmp.Or(f.Label, f.Name), join(newFormField(*f).Values), new(join(ch.Values)))
-			}
-			return b.String(), nil
-		},
-		func(ctx context.Context, c *call, in saveProfileFormIn) (savedForm, error) {
-			form, err := c.profileForm(ctx, in.Section, in.Entry)
-			if err != nil {
-				return savedForm{}, err
-			}
-			changes, err := formChanges(form, in.Changes)
-			if err != nil {
-				return savedForm{}, err
-			}
-			var urn string
-			err = c.do(ctx, opSaveForm, func(ctx context.Context, gc *gql.Client) (err error) {
-				urn, err = profile.New(gc).SaveForm(ctx, form, changes)
-				return err
-			})
-			return savedForm{Entry: cmp.Or(urn, in.Entry)}, err
-		})
+	}, describeSave, saveForm)
+}
+
+func describeSave(ctx context.Context, c *call, in saveProfileFormIn) (string, pin, error) {
+	form, err := c.profileForm(ctx, in.Section, in.Entry)
+	if err != nil {
+		return "", pin{}, err
+	}
+	changes, err := formChanges(form, in.Changes)
+	if err != nil {
+		return "", pin{}, err
+	}
+	var b strings.Builder
+	if in.Entry == "" {
+		fmt.Fprintf(&b, "add a %s to the profile", in.Section)
+	} else {
+		fmt.Fprintf(&b, "edit a %s of the profile\n%s", in.Section, title(form))
+	}
+	var shown server.Changes
+	for _, ch := range in.Changes {
+		f := field(form, ch.Field)
+		shown = append(shown, server.Change{Label: cmp.Or(f.Label, f.Name), Old: describeValues(f.Values), New: new(describeValues(changes[f.Name]))})
+	}
+	b.WriteString(shown.String())
+	// SaveForm sends some of these back, and go-linkedin does not tell which ones.
+	heading := "\n\nLinkedIn can get these other fields too, with the value that they have now:"
+	for _, f := range form.Fields {
+		if _, named := changes[f.Name]; !named && len(f.Values) > 0 {
+			fmt.Fprintf(&b, "%s\n%s:\n%s", heading, cmp.Or(f.Label, f.Name), tools.Quote(describeValues(f.Values), 0))
+			heading = ""
+		}
+	}
+	return b.String(), pin{Form: filledFields(form)}, nil
+}
+
+// saveForm reads the form again, because SaveForm needs one that EditForm made.
+func saveForm(ctx context.Context, c *call, in saveProfileFormIn, p pin) (savedForm, error) {
+	form, err := c.profileForm(ctx, in.Section, in.Entry)
+	if err != nil {
+		return savedForm{}, server.BeforeWrite(err)
+	}
+	if !slices.EqualFunc(filledFields(form), p.Form, func(a, b formField) bool { return reflect.DeepEqual(a, b) }) {
+		return savedForm{}, server.ChangedSince("form")
+	}
+	changes, err := formChanges(form, in.Changes)
+	if err != nil {
+		return savedForm{}, err
+	}
+	var urn string
+	err = c.do(ctx, opSaveForm, func(ctx context.Context, gc *gql.Client) (err error) {
+		urn, err = profile.New(gc).SaveForm(ctx, form, changes)
+		return err
+	})
+	return savedForm{Entry: cmp.Or(urn, in.Entry)}, err
+}
+
+// formField is a field with its current value.
+type formField struct {
+	Field  string          `json:"field"`
+	Values []profile.Value `json:"values"`
+}
+
+func filledFields(form *profile.Form) []formField {
+	var out []formField
+	for _, f := range form.Fields {
+		if len(f.Values) > 0 {
+			out = append(out, formField{Field: f.Name, Values: f.Values})
+		}
+	}
+	return out
 }
 
 func field(form *profile.Form, name string) *profile.Field {
@@ -302,16 +369,8 @@ func title(form *profile.Form) string {
 	var out []string
 	for _, f := range form.Fields {
 		if f.Required && fieldKind(f) == kindChoice {
-			out = append(out, join(newFormField(f).Values))
+			out = append(out, describeValues(f.Values))
 		}
-	}
-	return strings.Join(out, ", ")
-}
-
-func join(values []FormValue) string {
-	var out []string
-	for _, v := range values {
-		out = append(out, v.String())
 	}
 	return strings.Join(out, ", ")
 }

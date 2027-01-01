@@ -2,7 +2,6 @@ package reddit
 
 import (
 	"context"
-	"strings"
 
 	"github.com/CappyT/go-reddit/gql"
 	"github.com/CappyT/go-reddit/mod"
@@ -23,6 +22,10 @@ type updateProfileOut struct {
 	About       string `json:"about" reddit:"Subreddit.PublicDescriptionText"`
 }
 
+func (in updateProfileIn) changes(p *model.Profile) server.Changes {
+	return server.Changes{{Label: "Display name", Old: p.Title, New: in.DisplayName}, {Label: "About", Old: p.PublicDescriptionText, New: in.About}}
+}
+
 func (a *Adapter) updateProfileTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name:        "reddit_update_profile",
@@ -31,28 +34,31 @@ func (a *Adapter) updateProfileTool() server.Tool {
 		Destructive: true,
 		Idempotent:  true,
 	},
-		func(ctx context.Context, c *call, in updateProfileIn) (string, error) {
+		func(ctx context.Context, c *call, in updateProfileIn) (string, pin, error) {
 			if in.DisplayName == nil && in.About == nil {
-				return "", tools.Invalid("give display_name, about, or both")
+				return "", pin{}, tools.Invalid("give display_name, about, or both")
 			}
 			p, err := c.ownProfile(ctx)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			var b strings.Builder
-			b.WriteString("edit the profile")
-			server.DescribeChange(&b, "Display name", p.Title, in.DisplayName)
-			server.DescribeChange(&b, "About", p.PublicDescriptionText, in.About)
-			return b.String(), nil
+			changes := in.changes(p)
+			return "edit the profile" + changes.String(), pin{Profile: p.ID, Old: changes.Pin()}, nil
 		},
-		func(ctx context.Context, c *call, in updateProfileIn) (updateProfileOut, error) {
-			p, err := c.ownProfile(ctx)
+		func(ctx context.Context, c *call, in updateProfileIn, p pin) (updateProfileOut, error) {
+			err := server.CheckOld(p.Old, "profile", func() (server.Changes, error) {
+				now, err := c.ownProfile(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return in.changes(now), nil
+			})
 			if err != nil {
 				return updateProfileOut{}, err
 			}
 			var got *model.Subreddit
 			err = c.do(ctx, "UpdateSubredditSettings", func(ctx context.Context, gc *gql.Client) (err error) {
-				got, err = mod.UpdateSettings(ctx, gc, p.ID, mod.Settings{Title: in.DisplayName, PublicDescription: in.About})
+				got, err = mod.UpdateSettings(ctx, gc, p.Profile, mod.Settings{Title: in.DisplayName, PublicDescription: in.About})
 				return err
 			})
 			if err != nil {

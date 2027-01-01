@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	golinkedin "github.com/CappyT/go-linkedin"
@@ -232,27 +233,28 @@ func (a *Adapter) sendMessageTool() server.Tool {
 	}, describeMessage, sendMessage)
 }
 
-func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, error) {
+func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, pin, error) {
 	if strings.TrimSpace(in.Text) == "" {
-		return "", tools.Invalid("text is empty")
+		return "", pin{}, tools.Invalid("text is empty")
 	}
 	if (in.ConversationID == "") == (in.To == "") {
-		return "", tools.Invalid("give either conversation_id or to")
+		return "", pin{}, tools.Invalid("give either conversation_id or to")
 	}
 	var receiver string
+	target := pin{Conversation: in.ConversationID}
 	if in.To != "" {
 		p, err := c.receiver(ctx, in.To)
 		if err != nil {
-			return "", err
+			return "", pin{}, err
 		}
-		receiver = person(p.Name(), p.URL)
+		receiver, target.Member = person(p.Name(), p.URL), p.ID
 	} else {
 		var err error
 		if receiver, err = c.members(ctx, in.ConversationID); err != nil {
-			return "", err
+			return "", pin{}, err
 		}
 	}
-	return fmt.Sprintf("message to %s\n\n%s", receiver, in.Text), nil
+	return fmt.Sprintf("message to %s\n\n%s", receiver, in.Text), target, nil
 }
 
 // members names who reads the conversation id. LinkedIn has no read of one
@@ -305,14 +307,16 @@ func names(actors []model.Actor) string {
 	return strings.Join(out, ", ")
 }
 
+// person names a member for an Approval. The quotes show where a name ends that
+// another person chose.
 func person(name, url string) string {
 	switch {
 	case name == "":
 		return cmp.Or(url, "an unnamed member")
 	case url == "":
-		return name
+		return strconv.Quote(name)
 	}
-	return fmt.Sprintf("%s (%s)", name, url)
+	return fmt.Sprintf("%q (%s)", name, url)
 }
 
 func (c *call) receiver(ctx context.Context, ref string) (*profile.Profile, error) {
@@ -334,16 +338,11 @@ func (c *call) receiver(ctx context.Context, ref string) (*profile.Profile, erro
 	return p, nil
 }
 
-func sendMessage(ctx context.Context, c *call, in sendMessageIn) (Sent, error) {
-	conversation, recipient := in.ConversationID, ""
-	if in.To != "" {
-		p, err := c.receiver(ctx, in.To)
-		if err != nil {
-			return Sent{}, err
-		}
-		recipient = p.ID
-		err = c.messages(ctx, "messaging.ConversationWith", func(ctx context.Context, m *messaging.Client) error {
-			conv, err := m.ConversationWith(ctx, recipient)
+func sendMessage(ctx context.Context, c *call, in sendMessageIn, p pin) (Sent, error) {
+	conversation := p.Conversation
+	if p.Member != "" {
+		err := c.messages(ctx, "messaging.ConversationWith", func(ctx context.Context, m *messaging.Client) error {
+			conv, err := m.ConversationWith(ctx, p.Member)
 			if conv != nil {
 				conversation = conv.URN
 			}
@@ -358,7 +357,7 @@ func sendMessage(ctx context.Context, c *call, in sendMessageIn) (Sent, error) {
 		if conversation != "" {
 			sent, err = m.SendText(ctx, conversation, in.Text)
 		} else {
-			sent, err = m.SendTextTo(ctx, recipient, in.Text)
+			sent, err = m.SendTextTo(ctx, p.Member, in.Text)
 		}
 		return err
 	})

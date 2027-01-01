@@ -100,7 +100,7 @@ func TestSendMessageInAConversation(t *testing.T) {
 	h.fake.on(aSend, ok(`{"value":{"entityUrn":"urn:li:msg_message:new","conversationUrn":"`+conversation+`"}}`))
 	args := map[string]any{"conversation_id": conversation, "text": "hi there"}
 	var out Sent
-	if asked := s.Write(t, "linkedin_send_message", args, &out); asked != "linkedin/main: message to Fake firstName 3 Fake lastName 4 (https://www.linkedin.com/fake/2)\n\nhi there" {
+	if asked := s.Write(t, "linkedin_send_message", args, &out); asked != "linkedin/main: message to \"Fake firstName 3 Fake lastName 4\" (https://www.linkedin.com/fake/2)\n\nhi there" {
 		t.Errorf("the Owner saw %q", asked)
 	}
 	message := h.sentBody(t)["message"].(map[string]any)
@@ -122,7 +122,7 @@ func TestSendMessageNamesTheSendersOfAnOldConversation(t *testing.T) {
 	h.fake.on(qMessages, chat(chatMessage("1", ownID, "Me", "hello"), chatMessage("2", aliceID, "Alice", "x"), chatMessage("3", aliceID, "Alice", "y")))
 	h.fake.on(aSend, ok(`{"value":{}}`))
 	args := map[string]any{"conversation_id": conversation, "text": "hi"}
-	if asked := s.Write(t, "linkedin_send_message", args, new(Sent)); asked != "linkedin/main: message to the conversation with Alice Fake (https://www.linkedin.com/in/Alice)\n\nhi" {
+	if asked := s.Write(t, "linkedin_send_message", args, new(Sent)); asked != "linkedin/main: message to the conversation with \"Alice Fake\" (https://www.linkedin.com/in/Alice)\n\nhi" {
 		t.Errorf("the Owner saw %q", asked)
 	}
 	h.fake.on(qMessages, chat(chatMessage("1", ownID, "Me", "hello")))
@@ -137,7 +137,7 @@ func TestSendMessageToAMember(t *testing.T) {
 
 	h.fake.on(qRecipients, ok(`{"data":{"messengerConversationsByRecipients":{"elements":[]}}}`))
 	asked := s.Write(t, "linkedin_send_message", args, new(Sent))
-	if !strings.HasPrefix(asked, "linkedin/main: message to Fake") || !strings.HasSuffix(asked, "\n\nhi") {
+	if !strings.HasPrefix(asked, "linkedin/main: message to \"Fake") || !strings.HasSuffix(asked, "\n\nhi") {
 		t.Errorf("the Owner saw %q", asked)
 	}
 	if got := fmt.Sprint(h.sentBody(t)["hostRecipientUrns"]); got != "[urn:li:fsd_profile:"+aliceID+"]" {

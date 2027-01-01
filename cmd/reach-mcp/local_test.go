@@ -23,8 +23,16 @@ import (
 	"github.com/CappyT/reach-mcp/internal/server"
 )
 
-// amazonTools are the tools that need no account.
-var amazonTools = []string{"amazon_get_product", "amazon_search"}
+var (
+	amazonTools = []string{"amazon_get_product", "amazon_search"}
+	// youtubeTools are the public YouTube tools.
+	youtubeTools = []string{
+		"youtube_get_channel", "youtube_get_channel_videos", "youtube_get_comments", "youtube_get_playlist",
+		"youtube_get_transcript", "youtube_get_video", "youtube_search",
+	}
+	// anonymousTools are the tools that need no account.
+	anonymousTools = slices.Concat(amazonTools, youtubeTools)
+)
 
 // startLocal runs one local server on dir, as an MCP client starts it.
 func startLocal(t *testing.T, o localOptions, deps serveDeps) *mcp.ClientSession {
@@ -87,10 +95,10 @@ func localImport(t *testing.T, dir, platform, account, cookie string, deps serve
 	}
 }
 
-func TestLocalWithoutAnySetupServesAmazon(t *testing.T) {
+func TestLocalWithoutAnySetupServesTheAnonymousTools(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "new", "reach-mcp")
-	if got := allToolNames(t, startLocal(t, localOptions{Dir: dir}, serveDeps{})); !slices.Equal(got, amazonTools) {
-		t.Errorf("tools/list = %v, want %v", got, amazonTools)
+	if got := allToolNames(t, startLocal(t, localOptions{Dir: dir}, serveDeps{})); !slices.Equal(got, anonymousTools) {
+		t.Errorf("tools/list = %v, want %v", got, anonymousTools)
 	}
 	if runtime.GOOS == "windows" {
 		return
@@ -123,11 +131,11 @@ func TestLocalServesTheReadToolsOfImportedAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []server.Account
-	if err := json.Unmarshal([]byte(out.String()), &got); err != nil || len(got) != 1 || got[0].Platform != "reddit" || got[0].Name != "JDoe42" {
+	if err := json.Unmarshal([]byte(out.String()), &got); err != nil || len(got) != 2 || got[0].Platform != "reddit" || got[0].Name != "JDoe42" || got[1] != (server.Account{Platform: "youtube", Name: "anonymous"}) {
 		t.Fatalf("list = %s, %v", out.String(), err)
 	}
 
-	want := slices.Sorted(slices.Values(slices.Concat(amazonTools, readTools, []string{"reddit_get_messages", "reddit_list_conversations"})))
+	want := slices.Sorted(slices.Values(slices.Concat(anonymousTools, readTools, []string{"reddit_get_messages", "reddit_list_conversations"})))
 	if got := allToolNames(t, startLocal(t, localOptions{Dir: dir}, deps)); !slices.Equal(got, want) {
 		t.Errorf("tools/list = %v, want %v", got, want)
 	}
@@ -151,7 +159,7 @@ mail:
 		t.Fatal(err)
 	}
 	deps := serveDeps{getenv: func(string) string { return "fake-api-key" }}
-	want := slices.Concat(amazonTools, []string{"mail_get_messages", "mail_search"})
+	want := slices.Concat(amazonTools, []string{"mail_get_messages", "mail_search"}, youtubeTools)
 	if got := allToolNames(t, startLocal(t, localOptions{Dir: dir}, deps)); !slices.Equal(got, want) {
 		t.Errorf("tools/list = %v, want %v", got, want)
 	}

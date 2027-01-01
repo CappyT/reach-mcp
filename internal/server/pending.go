@@ -5,14 +5,15 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -72,6 +73,33 @@ func NewApprovals(ctx context.Context, db *store.DB, cfg config.Approvals, ntfyT
 	return a, err
 }
 
+// pictureCheck is the longest time between two looks at the clock, which can jump
+// or stop while the machine sleeps.
+const pictureCheck = time.Minute
+
+// DropExpiredPictures deletes the pictures of each Pending write when it expires,
+// until ctx ends. It also runs for a config without approvals, because the
+// database can hold pictures from before.
+func DropExpiredPictures(ctx context.Context, db *store.DB, logger *slog.Logger) {
+	for {
+		wait := pictureCheck
+		next, err := db.DropExpiredPictures(ctx, time.Now())
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err != nil:
+			logger.LogAttrs(ctx, slog.LevelError, "expired pictures not deleted", slog.String("error", err.Error()))
+		case !next.IsZero():
+			wait = min(wait, time.Until(next))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
+}
+
 // pendingOut is the state of a Pending write as a Client sees it.
 type pendingOut struct {
 	ID        string          `json:"id"`
@@ -108,7 +136,7 @@ func (a *Approvals) submit(ctx context.Context, client string, t Tool, pre previ
 	token := rand.Text()
 	w, added, err := a.db.AddPendingWrite(ctx, store.PendingWrite{
 		ID: rand.Text()[:12], Client: client, Tool: t.Name, Account: pre.account,
-		Args: string(args), Summary: pre.text, ExpiresAt: a.now().Add(pendingLife),
+		Args: string(args), Summary: pre.text, Pin: string(pre.pin), JPEGs: pre.pictures, ExpiresAt: a.now().Add(pendingLife),
 	}, tokenHash(token), a.now())
 	if err != nil {
 		return nil, internal(err)
@@ -159,8 +187,9 @@ type ntfyAction struct {
 	Clear  bool   `json:"clear,omitempty"`
 }
 
-// push sends w to the ntfy topic. A text that does not fit gets no Approve
-// button: the Owner opens the page and sees all of it first.
+// push sends w to the ntfy topic. A write with pictures, or with a text that does
+// not fit, gets no Approve button: the Owner opens the page and sees all of it
+// first.
 func (a *Approvals) push(ctx context.Context, w *store.PendingWrite, token string) error {
 	page := strings.TrimRight(a.cfg.PublicURL, "/") + "/approvals/" + token
 	text, cut := w.Summary, false
@@ -170,7 +199,7 @@ func (a *Approvals) push(ctx context.Context, w *store.PendingWrite, token strin
 		text, cut = text+"\n\n[cut: open the page to read all of it]", true
 	}
 	actions := []ntfyAction{{Action: "view", Label: "Open", URL: page}}
-	if !cut {
+	if !cut && w.Pictures == 0 {
 		actions = append(actions, ntfyAction{Action: "http", Label: "Approve", URL: page + "/approve", Method: http.MethodPost, Clear: true})
 	}
 	actions = append(actions, ntfyAction{Action: "http", Label: "Reject", URL: page + "/reject", Method: http.MethodPost, Clear: true})
@@ -250,7 +279,7 @@ func (a *Approvals) runWrite(ctx context.Context, w *store.PendingWrite) (any, e
 	if err != nil {
 		return nil, err
 	}
-	return t.run(ctx, g, raw)
+	return t.run(ctx, g, raw, json.RawMessage(w.Pin))
 }
 
 type statusIn struct {
@@ -274,10 +303,66 @@ func (a *Approvals) addStatusTool(s *mcp.Server, client string) {
 	})
 }
 
-//go:embed approval.html
-var approvalHTML string
+const approvalStyle = `<style>
+body { font: 1rem/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; border: 1px solid; border-radius: .5rem; padding: 1rem }
+form { display: inline }
+button { font: inherit; padding: .6rem 1.4rem; margin-right: .5rem }
+</style>
+`
 
-var approvalPage = template.Must(template.New("approval").Parse(approvalHTML))
+// approvalPage builds the page by hand, because html/template makes the linker
+// keep every exported method of every reachable type. Each value of w goes
+// through escapeText, and token through escapeSegment.
+func approvalPage(w *store.PendingWrite, token string) string {
+	status := escapeText(w.Status)
+	detail := ""
+	switch w.Status {
+	case store.WritePending:
+		action := escapeSegment(token)
+		detail = `
+<pre>` + escapeText(w.Summary) + `</pre>
+` + pictureTags(w.Pictures, action) + `<form method="post" action="` + action + `/approve"><button>Approve</button></form>
+<form method="post" action="` + action + `/reject"><button>Reject</button></form>
+`
+	case store.WriteFailed:
+		detail = `
+<pre>` + escapeText(w.Result) + `</pre>
+`
+	}
+	return `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<title>reach-mcp: ` + status + `</title>
+` + approvalStyle + `<h1>` + escapeText(w.Client) + `: ` + escapeText(w.Tool) + `</h1>
+<p>Account ` + escapeText(w.Account) + `. Status: ` + status + `.</p>
+` + detail + `
+</html>
+`
+}
+
+// pictureTags shows n pictures below base, an escaped path segment.
+func pictureTags(n int, base string) string {
+	var b strings.Builder
+	for i := 1; i <= n; i++ {
+		fmt.Fprintf(&b, `<p><img src="%s/pictures/%d" alt="Picture %d" style="max-width: 100%%; height: auto"></p>`+"\n", base, i, i)
+	}
+	return b.String()
+}
+
+// escapeText escapes s for a text node or a quoted attribute. A browser drops a
+// NUL from text, so the Owner would not see it: U+FFFD shows it.
+func escapeText(s string) string {
+	return strings.ReplaceAll(html.EscapeString(s), "\x00", "\uFFFD")
+}
+
+// escapeSegment escapes s for the first path segment of a relative URL in a
+// quoted attribute. url.PathEscape keeps the colon, which would end a scheme.
+func escapeSegment(s string) string {
+	return html.EscapeString(strings.ReplaceAll(url.PathEscape(s), ":", "%3A"))
+}
 
 // register adds the page of the Owner to mux. GET changes nothing, because a
 // link preview fetches it too.
@@ -286,6 +371,7 @@ func (a *Approvals) register(mux *http.ServeMux) {
 		pw, err := a.db.PendingWriteByToken(r.Context(), tokenHash(r.PathValue("token")), a.now())
 		a.render(w, r, http.StatusOK, pw, err)
 	})
+	mux.HandleFunc("GET /approvals/{token}/pictures/{number}", a.picture)
 	for path, approve := range map[string]bool{"approve": true, "reject": false} {
 		mux.HandleFunc("POST /approvals/{token}/"+path, func(w http.ResponseWriter, r *http.Request) {
 			// ntfy shows a failed button only for an error status.
@@ -304,25 +390,62 @@ func (a *Approvals) register(mux *http.ServeMux) {
 	}
 }
 
-func (a *Approvals) render(w http.ResponseWriter, r *http.Request, status int, pw *store.PendingWrite, err error) {
+// picture sends one picture of a Pending write that still waits.
+func (a *Approvals) picture(w http.ResponseWriter, r *http.Request) {
+	setPageHeaders(w)
+	var jpeg []byte
+	number, err := strconv.Atoi(r.PathValue("number"))
+	if err != nil {
+		err = store.ErrNoWrite
+	} else {
+		jpeg, err = a.db.PendingPicture(r.Context(), tokenHash(r.PathValue("token")), number, a.now())
+	}
+	if a.refused(w, r, err) {
+		return
+	}
+	// A file that starts as a JPEG can hold HTML too.
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Type", "image/jpeg")
+	if _, err := w.Write(jpeg); err != nil {
+		a.logger.LogAttrs(r.Context(), slog.LevelWarn, "approval picture not sent", slog.String("error", err.Error()))
+	}
+}
+
+const pagePolicy = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"
+
+func setPageHeaders(w http.ResponseWriter) {
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", pagePolicy)
+}
+
+// refused answers a request that failed with err, and reports whether it did.
+func (a *Approvals) refused(w http.ResponseWriter, r *http.Request, err error) bool {
 	switch {
+	case err == nil:
+		return false
 	case errors.Is(err, store.ErrNoWrite):
 		http.Error(w, "no such write", http.StatusNotFound)
-		return
-	case err != nil:
+	default:
 		a.logger.LogAttrs(r.Context(), slog.LevelError, "approval page failed", slog.String("error", err.Error()))
 		http.Error(w, "internal error", http.StatusInternalServerError)
+	}
+	return true
+}
+
+func (a *Approvals) render(w http.ResponseWriter, r *http.Request, status int, pw *store.PendingWrite, err error) {
+	setPageHeaders(w)
+	if a.refused(w, r, err) {
 		return
+	}
+	h := w.Header()
+	if pw.Status == store.WritePending && pw.Pictures > 0 {
+		h.Set("Content-Security-Policy", pagePolicy+"; img-src 'self'")
 	}
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	if err := approvalPage.Execute(w, map[string]any{
-		"Write": pw, "Pending": pw.Status == store.WritePending, "Token": r.PathValue("token"),
-	}); err != nil {
+	if _, err := io.WriteString(w, approvalPage(pw, r.PathValue("token"))); err != nil {
 		a.logger.LogAttrs(r.Context(), slog.LevelWarn, "approval page not sent", slog.String("error", err.Error()))
 	}
 }

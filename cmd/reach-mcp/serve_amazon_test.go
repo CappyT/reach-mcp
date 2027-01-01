@@ -35,7 +35,7 @@ func TestServeWithAmazonListsTheToolsAndTheAccount(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.String()), &rows); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].Platform != "amazon" || rows[0].Name != "it" {
+	if len(rows) != 2 || rows[0].Platform != "amazon" || rows[0].Name != "it" {
 		t.Errorf("account list = %s", out.String())
 	}
 }

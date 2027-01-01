@@ -71,7 +71,7 @@ func TestEditAndDeleteAnOwnPost(t *testing.T) {
 	h.fake.on(pDelete, reply{status: 200, body: okBody})
 	var out Written
 	asked := s.Write(t, "instagram_edit_post", map[string]any{"post": postLink, "caption": "New caption"}, &out)
-	wantText(t, asked, postLink, "Caption, now:\nFake caption", "Caption, new:\nNew caption")
+	wantText(t, asked, postLink, "Caption, now:\n> Fake caption", "Caption, new:\n> New caption")
 	if got := h.lastSent().Get("caption_text"); got != "New caption" || out != (Written{ID: "1000", URL: postLink}) {
 		t.Errorf("sent caption %q, result %+v", got, out)
 	}
@@ -121,12 +121,12 @@ func TestUpdateProfile(t *testing.T) {
 	h.fake.on(pMe, reply{status: 200, body: `{"status":"ok","user":{"pk":9001,"username":"example.studio","full_name":"Example Studio","biography":"Fake bio","email":"studio@example.com","phone_number":""}}`})
 	var out updateProfileOut
 	asked := s.Write(t, "instagram_update_profile", map[string]any{"bio": "New bio"}, &out)
-	wantText(t, asked, "Bio, now:\nFake bio", "Bio, new:\nNew bio")
+	wantText(t, asked, "Bio, now:\n> Fake bio", "Bio, new:\n> New bio")
 	if strings.Contains(asked, "Name, ") || h.lastSent().Get("raw_text") != "New bio" || out.Bio != "New bio" {
 		t.Errorf("the Owner saw %q, sent %v, result %+v", asked, h.lastSent(), out)
 	}
 	asked = s.Write(t, "instagram_update_profile", map[string]any{"name": "New name"}, &out)
-	wantText(t, asked, "Name, now:\nExample Studio", "Name, new:\nNew name")
+	wantText(t, asked, "Name, now:\n> Example Studio", "Name, new:\n> New name")
 	form := h.lastSent()
 	got := []string{form.Get("first_name"), form.Get("biography"), form.Get("email"), form.Get("username")}
 	if want := []string{"New name", "Fake bio", "studio@example.com", "example.studio"}; !slices.Equal(got, want) {

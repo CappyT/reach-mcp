@@ -64,12 +64,19 @@ func newGateHarness(t *testing.T, withPush bool) *gateHarness {
 			}
 			return postOut{URL: "https://example.test/1"}, nil
 		})
+	h.serve(t, withPush, post)
+	return h
+}
+
+// serve starts the server with tool as the only one.
+func (h *gateHarness) serve(t *testing.T, withPush bool, tool Tool) {
+	t.Helper()
 	accounts := []config.AccountRef{{Platform: "reddit", Name: "main"}, {Platform: "reddit", Name: "alt"}}
 	defaults := map[string]string{"reddit": "main"}
 	clients := []config.Client{
 		{
 			Name: "writer", TokenSHA256: digest("w"), Accounts: accounts, DefaultAccounts: defaults, Toolsets: []string{"publish"},
-			Writes: map[config.AccountRef][]string{accounts[0]: {"reddit_post"}},
+			Writes: map[config.AccountRef][]string{accounts[0]: {tool.Name}},
 		},
 		{Name: "reader", TokenSHA256: digest("r"), Accounts: accounts, DefaultAccounts: defaults, Toolsets: []string{"publish"}},
 	}
@@ -100,17 +107,16 @@ func newGateHarness(t *testing.T, withPush bool) *gateHarness {
 		}))
 		t.Cleanup(ntfy.Close)
 		cfg := config.Approvals{PublicURL: srv.URL + "/", Ntfy: config.Ntfy{URL: ntfy.URL, Topic: "reach"}}
-		if h.app, err = NewApprovals(t.Context(), h.db, cfg, "tk", clients, []Tool{post}, logger); err != nil {
+		if h.app, err = NewApprovals(t.Context(), h.db, cfg, "tk", clients, []Tool{tool}, logger); err != nil {
 			t.Fatal(err)
 		}
 		h.app.now = func() time.Time { return h.now }
 	}
-	mcpHandler, err := NewMCPHandler(clients, []Tool{post}, h.app)
+	mcpHandler, err := NewMCPHandler(clients, []Tool{tool}, h.app)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux.Handle("/", NewHTTPHandler(mcpHandler, h.db, h.app, logger))
-	return h
 }
 
 // connect opens a session of token. A nil answer makes a Client without
