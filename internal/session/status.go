@@ -1,5 +1,5 @@
-// Package session tracks which Accounts of a Platform need a new cookie
-// import.
+// Package session tracks which Accounts of a Platform need a new cookie import
+// or a new login.
 package session
 
 import (
@@ -98,7 +98,11 @@ func (s *Status) Reject(ctx context.Context, account string, gen uint64, reason 
 			slog.String("account", account), slog.String("error", err.Error()))
 	}
 	if changed {
-		s.logger.LogAttrs(ctx, slog.LevelError, s.platform+" account needs a new cookie import",
+		remedy := "cookie import"
+		if s.platform == "telegram" {
+			remedy = "login"
+		}
+		s.logger.LogAttrs(ctx, slog.LevelError, s.platform+" account needs a new "+remedy,
 			append([]slog.Attr{slog.String("account", account), slog.String("reason", reason)}, attrs...)...)
 	}
 	return false

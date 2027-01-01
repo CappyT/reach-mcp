@@ -146,7 +146,7 @@ var DefaultLimits = Limits{
 const maxMaskedQuota = 10000
 
 // knownPlatforms lists the Platforms this build has an adapter for.
-var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true, "linkedin": true, "instagram": true}
+var knownPlatforms = map[string]bool{"reddit": true, "mail": true, "amazon": true, "linkedin": true, "instagram": true, "youtube": true, "telegram": true, "x": true}
 
 var (
 	label     = regexp.MustCompile(`^[a-z0-9-]+$`)

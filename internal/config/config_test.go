@@ -196,6 +196,21 @@ func TestParseValidWrites(t *testing.T) {
 	}
 }
 
+func TestParseYouTubeGrants(t *testing.T) {
+	for accounts, ok := range map[string]bool{
+		"[youtube/anonymous]":                                             true,
+		"[youtube/anonymous, youtube/brand]":                              true,
+		"[youtube/anonymous, youtube/a, youtube/b]":                       false,
+		"[reddit/anonymous, reddit/a]":                                    false,
+		"[youtube/anonymous]\n    default_accounts: {youtube: anonymous}": true,
+	} {
+		_, err := Parse(strings.NewReader(amazonConfig("", "    accounts: "+accounts+"\n")))
+		if ok != (err == nil) || !ok && !strings.Contains(err.Error(), "2 accounts on platform") {
+			t.Errorf("accounts %s: err = %v, want ok %v", accounts, err, ok)
+		}
+	}
+}
+
 func TestParseRedditGrantNeedsNoDefinedAccount(t *testing.T) {
 	y := mailConfig(mailAccount, "    accounts: [reddit/NotImportedYet, mail/agents]\n    default_accounts: {reddit: NotImportedYet}\n")
 	if _, err := Parse(strings.NewReader(y)); err != nil {

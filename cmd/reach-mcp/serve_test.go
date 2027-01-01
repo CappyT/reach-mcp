@@ -18,6 +18,9 @@ import (
 
 	goinstagram "github.com/CappyT/go-instagram"
 	golinkedin "github.com/CappyT/go-linkedin"
+	gotelegram "github.com/CappyT/go-telegram"
+	gotwitter "github.com/CappyT/go-twitter"
+	goyoutube "github.com/CappyT/go-youtube"
 	"github.com/CappyT/reach-mcp/internal/platform/reddit/reddittest"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -87,6 +90,12 @@ type serveSetup struct {
 	linkedin http.RoundTripper
 	// instagram answers the requests to Instagram.
 	instagram http.RoundTripper
+	// youtube answers the requests to YouTube.
+	youtube http.RoundTripper
+	// telegram connects to the fake Telegram.
+	telegram []gotelegram.Option
+	// twitter points at the fake X.
+	twitter []gotwitter.Option
 }
 
 // startServe runs serve on a free port with the fake Reddit and one Client,
@@ -144,6 +153,9 @@ func startServeWith(t *testing.T, setup serveSetup) *serveHarness {
 			redditOpts:    h.fake.Options(),
 			linkedinOpts:  []golinkedin.Option{golinkedin.WithHTTPClient(&http.Client{Transport: setup.linkedin})},
 			instagramOpts: []goinstagram.Option{goinstagram.WithHTTPClient(&http.Client{Transport: setup.instagram})},
+			youtubeOpts:   []goyoutube.Option{goyoutube.WithHTTPClient(&http.Client{Transport: setup.youtube})},
+			telegramOpts:  setup.telegram,
+			twitterOpts:   setup.twitter,
 			getenv:        setup.getenv,
 			ready:         func(addr string) { ready <- addr },
 		})

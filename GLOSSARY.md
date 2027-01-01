@@ -1,15 +1,15 @@
 # reach-mcp
 
-An MCP server that lets AI agents read from and act on Platforms with the Owner's own Accounts, a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)) and anonymous storefront Accounts ([ADR 0011](docs/adr/0011-anonymous-amazon-storefront.md)).
+An MCP server that lets AI agents read from and act on Platforms with the Owner's own Accounts, a dedicated Agent Account ([ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md)), anonymous storefront Accounts ([ADR 0011](docs/adr/0011-anonymous-amazon-storefront.md)) and an anonymous YouTube Account ([ADR 0012](docs/adr/0012-anonymous-youtube-account.md)).
 
 ## Language
 
 **Platform**:
-A social network, content service, mail service or online store the server talks to, such as Reddit, LinkedIn, a JMAP mail server or Amazon.
+A social network, content service, mail service or online store the server talks to, such as Reddit, LinkedIn, YouTube, a JMAP mail server or Amazon.
 _Avoid_: Provider, network, integration, backend
 
 **Account**:
-One identity on one Platform, such as a Reddit username or a mailbox. It is an identity of the Owner, with two exceptions. The dedicated Agent Account of [ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md) is a mailbox made for the Agents, not the Owner's own. An Amazon Account of [ADR 0011](docs/adr/0011-anonymous-amazon-storefront.md) is one storefront that the server reads as no one, without a credential.
+One identity on one Platform, such as a Reddit username or a mailbox. It is an identity of the Owner, with three exceptions. The dedicated Agent Account of [ADR 0010](docs/adr/0010-dedicated-agent-mailbox.md) is a mailbox made for the Agents, not the Owner's own. An Amazon Account of [ADR 0011](docs/adr/0011-anonymous-amazon-storefront.md) is one storefront that the server reads as no one, without a credential. The YouTube Account `anonymous` of [ADR 0012](docs/adr/0012-anonymous-youtube-account.md) is the visitor without a login that every public YouTube tool runs as.
 _Avoid_: Profile, user, login, session
 
 **Owner**:

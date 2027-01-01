@@ -27,6 +27,7 @@ commands:
   local                                         run the MCP server for one user, over stdin and stdout
   serve                                         run the MCP server for many clients, over HTTP
   account import <platform> --account <name>    import an Account from a session cookie
+  account login telegram --account <name>       log in to Telegram, which has no session cookie
   account list                                  list the stored Accounts
   token hash                                    print the SHA-256 digest of a token read from stdin
 
@@ -55,6 +56,16 @@ type accountImportOptions struct {
 	Platform    string
 	Account     string
 	CookieFile  string
+	AdminSocket string
+	Local       bool
+	Dir         string
+}
+
+type accountLoginOptions struct {
+	Platform    string
+	Account     string
+	Phone       bool
+	AppFile     string
 	AdminSocket string
 	Local       bool
 	Dir         string
@@ -112,7 +123,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 
 func runAccount(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("account: a subcommand is required (import or list)")
+		return errors.New("account: a subcommand is required (import, login or list)")
 	}
 	switch sub, rest := args[0], args[1:]; sub {
 	case "import":
@@ -124,6 +135,12 @@ func runAccount(ctx context.Context, args []string, in io.Reader, out, errOut io
 			return runLocalImport(ctx, o, in, out, serveDeps{logOut: errOut})
 		}
 		return runAccountImport(ctx, o, in, out)
+	case "login":
+		o, err := parseAccountLogin(rest, errOut)
+		if err != nil {
+			return err
+		}
+		return runAccountLogin(ctx, o, in, out, serveDeps{logOut: errOut})
 	case "list":
 		o, err := parseAccountList(rest, errOut)
 		if err != nil {
@@ -134,7 +151,7 @@ func runAccount(ctx context.Context, args []string, in io.Reader, out, errOut io
 		}
 		return runAccountList(ctx, o, out)
 	default:
-		return fmt.Errorf("account: unknown subcommand %q (want import or list)", sub)
+		return fmt.Errorf("account: unknown subcommand %q (want import, login or list)", sub)
 	}
 }
 
@@ -197,6 +214,28 @@ func parseAccountImport(args []string, errOut io.Writer) (accountImportOptions, 
 	o.Platform = positional[0]
 	if o.Account == "" {
 		return o, errors.New("account import: --account is required")
+	}
+	return o, nil
+}
+
+func parseAccountLogin(args []string, errOut io.Writer) (accountLoginOptions, error) {
+	var o accountLoginOptions
+	fs := newFlagSet("account login", errOut)
+	fs.StringVar(&o.Account, "account", "", "name to store the Account under (required)")
+	fs.BoolVar(&o.Phone, "phone", false, "log in with the phone number and a code (default: with a QR code)")
+	fs.StringVar(&o.AppFile, "app-file", "", "file with the api_id and the api_hash on two lines (default: "+apiIDEnv+" and "+apiHashEnv+", else a prompt)")
+	fs.StringVar(&o.AdminSocket, "admin-socket", defaultAdminSocket, "path of the admin Unix socket")
+	localFlags(fs, &o.Local, &o.Dir)
+	positional, err := parseInterleaved(fs, args)
+	if err != nil {
+		return o, err
+	}
+	if len(positional) != 1 || positional[0] != "telegram" {
+		return o, errors.New("account login: the only platform is telegram, the others take a cookie with account import")
+	}
+	o.Platform = positional[0]
+	if o.Account == "" {
+		return o, errors.New("account login: --account is required")
 	}
 	return o, nil
 }

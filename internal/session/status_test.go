@@ -54,6 +54,14 @@ func TestRejectMarksTheAccountAndLogsOnce(t *testing.T) {
 	}
 }
 
+func TestRejectNamesTheLoginOfTelegram(t *testing.T) {
+	_, db, logs := newStatus(t)
+	New(db, "telegram", slog.New(slog.NewJSONHandler(logs, nil))).Reject(t.Context(), "main", 0, "session_expired")
+	if want := `"msg":"telegram account needs a new login"`; !strings.Contains(logs.String(), want) {
+		t.Errorf("log misses %s: %s", want, logs)
+	}
+}
+
 func TestImportedClearsTheMark(t *testing.T) {
 	s, _, _ := newStatus(t)
 	s.Reject(t.Context(), "main", s.Generation("main"), "challenge")

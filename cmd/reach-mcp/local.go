@@ -36,6 +36,11 @@ type local struct {
 	db *store.DB
 }
 
+func (l *local) close() {
+	l.platforms.close()
+	l.db.Close()
+}
+
 // runLocal serves MCP on in and out until in ends or ctx is done.
 func runLocal(ctx context.Context, o localOptions, in io.Reader, out io.Writer, deps serveDeps) error {
 	dir, err := localDir(o.Dir)
@@ -56,7 +61,7 @@ func runLocal(ctx context.Context, o localOptions, in io.Reader, out io.Writer, 
 	if err != nil {
 		return err
 	}
-	defer l.db.Close()
+	defer l.close()
 
 	accounts, _, err := server.ListAccounts(ctx, l.admins)
 	if err != nil {
@@ -95,20 +100,25 @@ func runLocalImport(ctx context.Context, o accountImportOptions, in io.Reader, o
 	if err != nil {
 		return fmt.Errorf("account import: %w", err)
 	}
-	defer l.db.Close()
-	admin, ok := l.admins[o.Platform]
-	if !ok {
-		return fmt.Errorf("account import: platform %q takes no cookie", o.Platform)
-	}
-	var stored string
-	if err := l.guard(ctx, o.Platform, func() (err error) {
-		stored, err = admin.ImportAccount(ctx, o.Account, cookie)
-		return err
-	}); err != nil {
+	defer l.close()
+	stored, err := l.importAccount(ctx, o.Platform, o.Account, cookie)
+	if err != nil {
 		return fmt.Errorf("account import: %w", err)
 	}
 	_, err = fmt.Fprintln(out, stored)
 	return err
+}
+
+func (l *local) importAccount(ctx context.Context, platform, account, cookie string) (stored string, err error) {
+	admin, ok := l.admins[platform]
+	if !ok {
+		return "", fmt.Errorf("platform %q takes no cookie", platform)
+	}
+	err = l.guard(ctx, platform, func() (err error) {
+		stored, err = admin.ImportAccount(ctx, account, cookie)
+		return err
+	})
+	return stored, err
 }
 
 func runLocalList(ctx context.Context, o accountListOptions, out io.Writer, deps serveDeps) error {
@@ -116,7 +126,7 @@ func runLocalList(ctx context.Context, o accountListOptions, out io.Writer, deps
 	if err != nil {
 		return fmt.Errorf("account list: %w", err)
 	}
-	defer l.db.Close()
+	defer l.close()
 	accounts, _, err := server.ListAccounts(ctx, l.admins)
 	if err != nil {
 		return fmt.Errorf("account list: %w", err)
@@ -169,7 +179,8 @@ func openLocal(ctx context.Context, dir string, cfg *config.Config, level slog.L
 
 // guard runs call while no other process works on platform, on the newest
 // stored sessions. A platform rotates the cookies of a session, so a process
-// that worked from its own copy would bring back an old one.
+// that worked from its own copy would bring back an old one. A Platform that
+// keeps a connection open ends it before the next process gets its turn.
 func (l *local) guard(ctx context.Context, platform string, call func() error) error {
 	stored, ok := l.admins[platform].(interface {
 		Reload(ctx context.Context) error
@@ -180,6 +191,9 @@ func (l *local) guard(ctx context.Context, platform string, call func() error) e
 	wait, cancel := context.WithTimeout(ctx, lockWait)
 	defer cancel()
 	err := l.db.Exclusive(wait, platform, func() error {
+		if open, ok := stored.(interface{ Release() }); ok {
+			defer open.Release()
+		}
 		if err := stored.Reload(ctx); err != nil {
 			return &tools.Error{Code: tools.CodeInternal, Msg: "stored accounts not readable", Err: err}
 		}
