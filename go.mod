@@ -8,7 +8,7 @@ require (
 	github.com/CappyT/go-jmap v0.0.0-20261112044558-a636f6a34a70
 	github.com/CappyT/go-linkedin v0.0.0-20261230153720-ab5abe2a53d6
 	github.com/CappyT/go-reddit v0.0.0-20261230153719-4643622181ca
-	github.com/CappyT/go-telegram v0.0.0-20270101213237-ef48d6d5c625
+	github.com/CappyT/go-telegram v0.0.0-20270101222259-d8c67a2155ea
 	github.com/CappyT/go-twitter v0.0.0-20270101213237-e7b5e4630764
 	github.com/CappyT/go-youtube v0.0.0-20270101213237-635e53b1fb56
 	github.com/google/jsonschema-go v0.4.3

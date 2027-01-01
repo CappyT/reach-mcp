@@ -8,8 +8,8 @@ github.com/CappyT/go-linkedin v0.0.0-20261230153720-ab5abe2a53d6 h1:qV6sAUX5iN3o
 github.com/CappyT/go-linkedin v0.0.0-20261230153720-ab5abe2a53d6/go.mod h1:CQ6SdbuH9e+QXpyDaAyYsqsvIM+7XzrRGLe1AD1jLCE=
 github.com/CappyT/go-reddit v0.0.0-20261230153719-4643622181ca h1:eGlrKqRUq6s8uaoWnhVrT2lARqMGsTlrIJc2TM+fi0g=
 github.com/CappyT/go-reddit v0.0.0-20261230153719-4643622181ca/go.mod h1:XJAuQPmIGTAnTgp1eAi5dAqqfXnwhWZk/ktjTHHURYY=
-github.com/CappyT/go-telegram v0.0.0-20270101213237-ef48d6d5c625 h1:2t/AQiqhLp+EYEL3pWSJeKX4/8SP1CJGr6OKYSHE8lI=
-github.com/CappyT/go-telegram v0.0.0-20270101213237-ef48d6d5c625/go.mod h1:vlVnJlGxmwJwECSGoFDBGMKHeLMp5wx7609DpZmXqQk=
+github.com/CappyT/go-telegram v0.0.0-20270101222259-d8c67a2155ea h1:M8hprzJLGyBLmnZBFN627wOG0JZFUqIE5XoVokbrUgg=
+github.com/CappyT/go-telegram v0.0.0-20270101222259-d8c67a2155ea/go.mod h1:vlVnJlGxmwJwECSGoFDBGMKHeLMp5wx7609DpZmXqQk=
 github.com/CappyT/go-twitter v0.0.0-20270101213237-e7b5e4630764 h1:EHP9R5Rx4SXmwxocPDRUJDKVUvPMgnh8ApOLsVojnfA=
 github.com/CappyT/go-twitter v0.0.0-20270101213237-e7b5e4630764/go.mod h1:dnNtM+ibZNCyYoyPGOz5tmWCS7Hd5o46CRXzqpB8MsE=
 github.com/CappyT/go-youtube v0.0.0-20270101213237-635e53b1fb56 h1:7qaCWfWA33OpMDmqBfVe1HYBJQ0jAMRhlmNFCvnor8E=
