@@ -20,13 +20,13 @@ import (
 
 // ToolSpec describes one tool for AddTool or AddWriteTool, which sets the Write
 // flag of the registry entry. Destructive and Idempotent apply to a Write tool
-// only. Shape, when not nil, edits the tool before it is added: enums, bounds,
-// or a hand-written output schema for a type that jsonschema cannot infer.
-// Logger receives the warning for an error that no branch knows; a nil Logger
-// selects slog.Default().
+// only. Public is the flag of the registry entry. Shape, when not nil, edits
+// the tool before it is added: enums, bounds, or a hand-written output schema
+// for a type that jsonschema cannot infer. Logger receives the warning for an
+// error that no branch knows; a nil Logger selects slog.Default().
 type ToolSpec struct {
 	Name, Description, Platform, Toolset string
-	Destructive, Idempotent              bool
+	Destructive, Idempotent, Public      bool
 	Shape                                func(*mcp.Tool)
 	Logger                               *slog.Logger
 }
@@ -73,7 +73,7 @@ func AddUnattendedWriteTool[In AccountArg, Out any](spec ToolSpec, deadline time
 
 func addTool[In AccountArg, Out any](spec ToolSpec, write bool, deadline time.Duration, mapErr MapError,
 	h func(ctx context.Context, c Call, in In) (Out, error)) Tool {
-	info := access.Tool{Name: spec.Name, Platform: spec.Platform, Toolset: spec.Toolset, Write: write}
+	info := access.Tool{Name: spec.Name, Platform: spec.Platform, Toolset: spec.Toolset, Write: write, Public: spec.Public}
 	f := frame{spec: spec, info: info, deadline: deadline, mapErr: mapErr}
 	return Tool{
 		Tool: info,
@@ -158,11 +158,11 @@ func runFrame[In AccountArg, Out any](ctx context.Context, f frame, g *access.Gr
 	var zero Out
 	ctx, cancel := context.WithTimeout(ctx, f.deadline)
 	defer cancel()
-	account, err := g.ResolveAccount(f.spec.Platform, in.AccountName())
+	account, err := g.AccountFor(f.info, in.AccountName())
 	if err != nil {
 		return zero, err
 	}
-	if err := g.CheckWrite(f.info, account); err != nil {
+	if err := g.CheckAccount(f.info, account); err != nil {
 		return zero, err
 	}
 	out, err := h(ctx, Call{Client: g.Client, Account: account}, in)

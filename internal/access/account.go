@@ -42,8 +42,18 @@ func NewGrant(c config.Client) *Grant {
 	return g
 }
 
+// AccountFor returns the Account that a call to t runs as. A Public tool needs
+// any Account on the Platform and runs as the anonymous one.
+func (g *Grant) AccountFor(t Tool, requested string) (string, error) {
+	if t.Public && len(g.accounts[t.Platform]) > 0 {
+		return config.AnonymousAccount, nil
+	}
+	return g.ResolveAccount(t.Platform, requested)
+}
+
 // ResolveAccount returns the Account a call on platform runs as: requested
 // when given, else the Client's default Account, else its only Account there.
+// An anonymous Account does not count next to an Account of the Owner.
 func (g *Grant) ResolveAccount(platform, requested string) (string, error) {
 	names := g.accounts[platform]
 	if requested != "" {
@@ -54,6 +64,11 @@ func (g *Grant) ResolveAccount(platform, requested string) (string, error) {
 	}
 	if d, ok := g.defaults[platform]; ok {
 		return d, nil
+	}
+	if owned := slices.DeleteFunc(slices.Clone(names), func(name string) bool {
+		return config.AccountRef{Platform: platform, Name: name}.Anonymous()
+	}); len(owned) > 0 {
+		names = owned
 	}
 	if len(names) == 1 {
 		return names[0], nil
