@@ -125,7 +125,7 @@ func TestSendMessageToAUser(t *testing.T) {
 	h.fake.SetOperation("QueryUserMessagingDataByName", reddittest.Response{Body: who})
 	h.fake.SetOperation("SendMessageToUser", reddittest.Response{Body: `{"data":{"sendDirectChatToRedditor":{"ok":true}}}`})
 	asked := s.Write(t, "reddit_send_message", map[string]any{"to": "u/alice", "subject": "Hello", "text": "hi there"}, new(Sent))
-	wantText(t, asked, "u/alice", "Subject: Hello", "hi there")
+	wantText(t, asked, "u/alice", "Subject: \"Hello\"", "hi there")
 	wantInput(t, h, "SendMessageToUser", `{"subject":"Hello","body":"hi there","redditorId":"t2_peer"}`)
 
 	for name, args := range map[string]map[string]any{
@@ -148,7 +148,7 @@ func TestUpdateProfile(t *testing.T) {
 	h.fake.SetOperation("UpdateSubredditSettings", reddittest.Response{Body: `{"data":{"updateSubredditSettings":{"ok":true,"subreddit":{"id":"t5_me","title":"Jane","publicDescriptionText":""}}}}`})
 	var out updateProfileOut
 	asked := s.Write(t, "reddit_update_profile", map[string]any{"about": ""}, &out)
-	wantText(t, asked, "About, now:\nold about", "About, new:\n(empty)")
+	wantText(t, asked, "About, now:\n> old about", "About, new:\n(empty)")
 	if strings.Contains(asked, "Display name") || out != (updateProfileOut{DisplayName: "Jane"}) {
 		t.Errorf("the Owner saw %q, result %+v", asked, out)
 	}

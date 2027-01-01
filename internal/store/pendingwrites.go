@@ -32,22 +32,30 @@ type PendingWrite struct {
 	Client  string
 	Tool    string
 	Account string
-	// Args and Summary are empty once the write no longer waits: they can hold
-	// a private message.
+	// Args, Summary and Pin are empty once the write no longer waits: they can
+	// hold a private message.
 	Args    string
 	Summary string
-	Status  string
+	// Pin is the target that the Owner approved, or empty for a tool without one.
+	Pin    string
+	Status string
 	// Result is the JSON answer of a done write, or the error of a failed one.
 	Result    string
 	ExpiresAt time.Time
+	// Pictures is how many pictures the store has of the write.
+	Pictures int
+	// JPEGs holds the pictures for AddPendingWrite. No read fills it:
+	// PendingPicture returns one of them.
+	JPEGs [][]byte
 }
 
-const writeColumns = "id, client, tool, account, args, summary, status, result, expires_at"
+const writeColumns = `id, client, tool, account, args, summary, pin, status, result, expires_at,
+	(SELECT count(*) FROM pending_pictures WHERE write_id = pending_writes.id)`
 
 func scanWrite(row *sql.Row, now time.Time) (*PendingWrite, error) {
 	var w PendingWrite
 	var expires int64
-	err := row.Scan(&w.ID, &w.Client, &w.Tool, &w.Account, &w.Args, &w.Summary, &w.Status, &w.Result, &expires)
+	err := row.Scan(&w.ID, &w.Client, &w.Tool, &w.Account, &w.Args, &w.Summary, &w.Pin, &w.Status, &w.Result, &expires, &w.Pictures)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoWrite
 	}
@@ -62,8 +70,8 @@ func scanWrite(row *sql.Row, now time.Time) (*PendingWrite, error) {
 }
 
 // AddPendingWrite stores w under the hash of its approval token. When the same
-// write of the same Client already waits, it stores nothing and returns that
-// one. It also drops the writes that expired a day ago.
+// write of the same Client to the same target already waits, it stores nothing
+// and returns that one. It also drops the writes that expired a day ago.
 func (d *DB) AddPendingWrite(ctx context.Context, w PendingWrite, tokenHash []byte, now time.Time) (stored *PendingWrite, added bool, err error) {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -74,8 +82,8 @@ func (d *DB) AddPendingWrite(ctx context.Context, w PendingWrite, tokenHash []by
 		return nil, false, fmt.Errorf("store: drop old pending writes: %w", err)
 	}
 	same, err := scanWrite(tx.QueryRowContext(ctx, "SELECT "+writeColumns+` FROM pending_writes
-		WHERE client = ? AND tool = ? AND account = ? AND args = ? AND status = ? AND expires_at > ?`,
-		w.Client, w.Tool, w.Account, w.Args, WritePending, now.Unix()), now)
+		WHERE client = ? AND tool = ? AND account = ? AND args = ? AND pin = ? AND status = ? AND expires_at > ?`,
+		w.Client, w.Tool, w.Account, w.Args, w.Pin, WritePending, now.Unix()), now)
 	if err == nil {
 		return same, false, tx.Commit()
 	}
@@ -84,11 +92,17 @@ func (d *DB) AddPendingWrite(ctx context.Context, w PendingWrite, tokenHash []by
 	}
 	w.Status = WritePending
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO pending_writes (id, token_hash, client, tool, account, args, summary, status, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		w.ID, tokenHash, w.Client, w.Tool, w.Account, w.Args, w.Summary, w.Status, w.ExpiresAt.Unix()); err != nil {
+		INSERT INTO pending_writes (id, token_hash, client, tool, account, args, summary, pin, status, expires_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		w.ID, tokenHash, w.Client, w.Tool, w.Account, w.Args, w.Summary, w.Pin, w.Status, w.ExpiresAt.Unix()); err != nil {
 		return nil, false, fmt.Errorf("store: add pending write: %w", err)
 	}
+	for i, jpeg := range w.JPEGs {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO pending_pictures (write_id, number, jpeg) VALUES (?, ?, ?)", w.ID, i+1, jpeg); err != nil {
+			return nil, false, fmt.Errorf("store: add picture of a pending write: %w", err)
+		}
+	}
+	w.Pictures = len(w.JPEGs)
 	return &w, true, tx.Commit()
 }
 
@@ -104,6 +118,41 @@ func (d *DB) DropPendingWrite(ctx context.Context, id string) error {
 func (d *DB) PendingWriteByToken(ctx context.Context, tokenHash []byte, now time.Time) (*PendingWrite, error) {
 	return scanWrite(d.db.QueryRowContext(ctx,
 		"SELECT "+writeColumns+" FROM pending_writes WHERE token_hash = ?", tokenHash), now)
+}
+
+// PendingPicture returns the JPEG number, counted from 1, of the waiting write of
+// an approval token.
+func (d *DB) PendingPicture(ctx context.Context, tokenHash []byte, number int, now time.Time) ([]byte, error) {
+	var jpeg []byte
+	err := d.db.QueryRowContext(ctx, `
+		SELECT jpeg FROM pending_pictures JOIN pending_writes ON id = write_id
+		WHERE token_hash = ? AND number = ? AND status = ? AND expires_at > ?`,
+		tokenHash, number, WritePending, now.Unix()).Scan(&jpeg)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNoWrite
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: read picture of a pending write: %w", err)
+	}
+	return jpeg, nil
+}
+
+// DropExpiredPictures removes the pictures of every expired write. It returns
+// when the next write with pictures expires, or the zero time.
+func (d *DB) DropExpiredPictures(ctx context.Context, now time.Time) (next time.Time, err error) {
+	if _, err := d.db.ExecContext(ctx,
+		"DELETE FROM pending_pictures WHERE write_id IN (SELECT id FROM pending_writes WHERE expires_at <= ?)", now.Unix()); err != nil {
+		return time.Time{}, fmt.Errorf("store: drop expired pictures: %w", err)
+	}
+	var expires sql.NullInt64
+	if err := d.db.QueryRowContext(ctx,
+		"SELECT min(expires_at) FROM pending_writes WHERE id IN (SELECT write_id FROM pending_pictures)").Scan(&expires); err != nil {
+		return time.Time{}, fmt.Errorf("store: read the next expiry: %w", err)
+	}
+	if expires.Valid {
+		next = time.Unix(expires.Int64, 0)
+	}
+	return next, nil
 }
 
 // PendingWriteOf returns the write id of client.
@@ -125,7 +174,7 @@ func (d *DB) ClaimPendingWrite(ctx context.Context, tokenHash []byte, now time.T
 // content.
 func (d *DB) FinishPendingWrite(ctx context.Context, id, status, result string) error {
 	_, err := d.db.ExecContext(ctx,
-		"UPDATE pending_writes SET status = ?, result = ?, args = '', summary = '' WHERE id = ?", status, result, id)
+		"UPDATE pending_writes SET status = ?, result = ?, args = '', summary = '', pin = '' WHERE id = ?", status, result, id)
 	if err != nil {
 		return fmt.Errorf("store: finish pending write: %w", err)
 	}
@@ -136,7 +185,7 @@ func (d *DB) FinishPendingWrite(ctx context.Context, id, status, result string) 
 // server stopped.
 func (d *DB) FailRunningWrites(ctx context.Context, result string) error {
 	_, err := d.db.ExecContext(ctx,
-		"UPDATE pending_writes SET status = ?, result = ?, args = '', summary = '' WHERE status = ?",
+		"UPDATE pending_writes SET status = ?, result = ?, args = '', summary = '', pin = '' WHERE status = ?",
 		WriteFailed, result, WriteRunning)
 	if err != nil {
 		return fmt.Errorf("store: fail running writes: %w", err)

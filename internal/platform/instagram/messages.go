@@ -252,26 +252,26 @@ func (a *Adapter) sendMessageTool() server.Tool {
 	}, a.limits.CallDeadline, describeMessage, sendMessage)
 }
 
-func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, error) {
+func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, pin, error) {
 	if strings.TrimSpace(in.Text) == "" {
-		return "", tools.Invalid("text is empty")
+		return "", pin{}, tools.Invalid("text is empty")
 	}
 	if (in.ConversationID == "") == (in.To == "") {
-		return "", tools.Invalid("give either conversation_id or to")
+		return "", pin{}, tools.Invalid("give either conversation_id or to")
 	}
 	if in.To != "" {
 		u, err := c.receiver(ctx, in.To)
 		if err != nil {
-			return "", err
+			return "", pin{}, err
 		}
-		return fmt.Sprintf("message to %s\n\n%s", person(u), in.Text), nil
+		return fmt.Sprintf("message to %s\n\n%s", person(u), in.Text), pin{User: u.UserID().String()}, nil
 	}
 	t, err := c.thread(ctx, in.ConversationID, "")
 	if err != nil {
-		return "", err
+		return "", pin{}, err
 	}
 	if t.Pending {
-		return "", &tools.Error{Code: tools.CodeUnavailable, Msg: "this chat is a request: the Owner must accept it in the Instagram app before an answer"}
+		return "", pin{}, &tools.Error{Code: tools.CodeUnavailable, Msg: "this chat is a request: the Owner must accept it in the Instagram app before an answer"}
 	}
 	var names []string
 	for _, u := range t.Users {
@@ -281,17 +281,13 @@ func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, er
 	if t.Named {
 		target += fmt.Sprintf(" in the chat %q", t.ThreadTitle)
 	}
-	return fmt.Sprintf("message to %s\n\n%s", target, in.Text), nil
+	return fmt.Sprintf("message to %s\n\n%s", target, in.Text), pin{Thread: in.ConversationID}, nil
 }
 
-func sendMessage(ctx context.Context, c *call, in sendMessageIn) (Sent, error) {
-	to := direct.Target{ThreadID: in.ConversationID}
-	if in.To != "" {
-		u, err := c.receiver(ctx, in.To)
-		if err != nil {
-			return Sent{}, err
-		}
-		to.UserIDs = []string{u.UserID().String()}
+func sendMessage(ctx context.Context, c *call, in sendMessageIn, p pin) (Sent, error) {
+	to := direct.Target{ThreadID: p.Thread}
+	if p.User != "" {
+		to.UserIDs = []string{p.User}
 	}
 	var res *direct.Sent
 	err := c.do(ctx, opSend, func(ctx context.Context, sess *goinstagram.Session) (err error) {
@@ -301,7 +297,7 @@ func sendMessage(ctx context.Context, c *call, in sendMessageIn) (Sent, error) {
 	if err != nil {
 		return Sent{}, err
 	}
-	return Sent{ConversationID: cmp.Or(res.ThreadID, in.ConversationID), MessageID: res.ItemID}, nil
+	return Sent{ConversationID: cmp.Or(res.ThreadID, p.Thread), MessageID: res.ItemID}, nil
 }
 
 func (c *call) receiver(ctx context.Context, ref string) (*model.User, error) {
@@ -312,9 +308,11 @@ func (c *call) receiver(ctx context.Context, ref string) (*model.User, error) {
 	return c.profile(ctx, id)
 }
 
+// person names u for an Approval. The quotes show where a name ends that another
+// person chose.
 func person(u *model.User) string {
 	if u.FullName == "" {
 		return "@" + u.Username
 	}
-	return fmt.Sprintf("@%s (%s)", u.Username, u.FullName)
+	return fmt.Sprintf("@%s (%q)", u.Username, u.FullName)
 }

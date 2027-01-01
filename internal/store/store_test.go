@@ -32,8 +32,8 @@ func TestOpenMigratesTwiceWithOwnerOnlyFiles(t *testing.T) {
 	if err := d.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 3 {
-		t.Errorf("user_version = %d, want 3", version)
+	if version != 5 {
+		t.Errorf("user_version = %d, want 5", version)
 	}
 	var mode string
 	if err := d.db.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&mode); err != nil {

@@ -59,7 +59,7 @@ func TestSaveProfileForm(t *testing.T) {
 		change("dateRange", map[string]any{"start": "2021-03", "end": "2024"}),
 		change("locationType", map[string]any{"name": "HYBRID"}),
 	), &out)
-	wantText(t, asked, "edit a position of the profile\nFake inputEntityName 6, Fake optionText 16", "now:\n2021-03 - \n", "new:\n2021-03 - 2024", "now:\nREMOTE", "new:\nHYBRID")
+	wantText(t, asked, "edit a position of the profile\n\"Fake inputEntityName 6\", \"Fake optionText 16\"\n", "now:\n> 2021-03 - \n", "new:\n> 2021-03 - 2024", "now:\n> \"REMOTE\"", "new:\n> \"HYBRID\"")
 	const element = `"formElementUrn":"urn:li:fsd_profileEditFormElement:(POSITION,` + positionURN + `,/`
 	h.wantVariables(t, `{"formElementInputs":[
 		{`+element+`dateRange)","formElementInputValues":[{"dateRangeInputValue":{"start":{"year":2021,"month":3},"end":{"year":2024}}}]},
@@ -70,6 +70,8 @@ func TestSaveProfileForm(t *testing.T) {
 	}
 	asked = s.Write(t, "linkedin_save_profile_form", save(change("headline")), &out)
 	wantText(t, asked, "new:\n(empty)")
+	asked = s.Write(t, "linkedin_save_profile_form", save(change("requiredCompany", map[string]any{"name": "Acme", "urn": "urn:li:fsd_company:7"})), &out)
+	wantText(t, asked, "new:\n> \"Acme\" (\"urn:li:fsd_company:7\")")
 
 	for name, ch := range map[string]any{
 		"unknown field":            change("salary", map[string]any{"text": "x"}),

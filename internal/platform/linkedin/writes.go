@@ -32,18 +32,36 @@ const (
 	postURLPrefix = "https://www.linkedin.com/feed/update/"
 )
 
+// pin is the target that the Owner approved. A public id can get another owner
+// before the write.
+type pin struct {
+	// Member or Conversation receives a message.
+	Member       string `json:"member,omitempty"`
+	Conversation string `json:"conversation,omitempty"`
+	// Share is the urn of a post to repost, edit or delete.
+	Share string `json:"share,omitempty"`
+	// Thread is the urn of the post or the comment that a comment goes below.
+	Thread string `json:"thread,omitempty"`
+	// Form holds the filled fields of a form.
+	Form []formField `json:"form,omitempty"`
+	// Old is the digest of the texts that an edit replaces.
+	Old string `json:"old,omitempty"`
+	// Target names the post or the profile in the result.
+	Target Written `json:"target,omitzero"`
+}
+
 // addWriteTool returns a tool that runs h after the Owner approved the text of
-// describe.
+// describe. h acts on the pin and never looks up a member or a post.
 func addWriteTool[In server.AccountArg, Out any](a *Adapter, spec server.ToolSpec,
-	describe func(ctx context.Context, c *call, in In) (string, error),
-	h func(ctx context.Context, c *call, in In) (Out, error)) server.Tool {
+	describe func(ctx context.Context, c *call, in In) (string, pin, error),
+	h func(ctx context.Context, c *call, in In, p pin) (Out, error)) server.Tool {
 	spec.Platform, spec.Logger = platform, a.logger
-	return server.AddWriteTool(spec, a.limits.CallDeadline, a.mapWriteError,
-		func(ctx context.Context, c server.Call, in In) (string, error) {
+	return server.AddPinnedWriteTool(spec, a.limits.CallDeadline, a.mapWriteError,
+		func(ctx context.Context, c server.Call, in In) (string, pin, error) {
 			return describe(ctx, &call{a: a, account: c.Account}, in)
 		},
-		func(ctx context.Context, c server.Call, in In) (Out, error) {
-			return h(ctx, &call{a: a, account: c.Account}, in)
+		func(ctx context.Context, c server.Call, in In, p pin) (Out, error) {
+			return h(ctx, &call{a: a, account: c.Account}, in, p)
 		})
 }
 
@@ -106,42 +124,35 @@ func (a *Adapter) createPostTool() server.Tool {
 	}, describeNewPost, createPost)
 }
 
-func describeNewPost(ctx context.Context, c *call, in createPostIn) (string, error) {
+func describeNewPost(ctx context.Context, c *call, in createPostIn) (string, pin, error) {
 	switch {
 	case strings.TrimSpace(in.Text) == "" && in.Link == "" && in.Repost == "":
-		return "", tools.Invalid("give text, link or repost")
+		return "", pin{}, tools.Invalid("give text, link or repost")
 	case in.Link != "" && in.Repost != "":
-		return "", tools.Invalid("a repost cannot carry a link")
+		return "", pin{}, tools.Invalid("a repost cannot carry a link")
 	}
-	what := "new post"
+	what, target := "new post", pin{}
 	if in.Repost != "" {
 		p, err := c.repost(ctx, in.Repost)
 		if err != nil {
-			return "", err
+			return "", pin{}, err
 		}
-		what = "repost of " + describePost(p)
+		what, target.Share = "repost of "+describePost(p), p.ShareURN
 	}
 	text := what + "\n\nVisible to: " + cmp.Or(in.Visibility, visibleAnyone)
 	if in.Link != "" {
-		text += "\nLink: " + in.Link
+		text += fmt.Sprintf("\nLink: %q", in.Link)
 	}
 	if in.Text != "" {
 		text += "\n\n" + in.Text
 	}
-	return text, nil
+	return text, target, nil
 }
 
-func createPost(ctx context.Context, c *call, in createPostIn) (Written, error) {
-	post := feed.PostInput{Text: in.Text, Link: in.Link, Visibility: feed.Anyone}
+func createPost(ctx context.Context, c *call, in createPostIn, p pin) (Written, error) {
+	post := feed.PostInput{Text: in.Text, Link: in.Link, ReshareOf: p.Share, Visibility: feed.Anyone}
 	if in.Visibility == visibleConnections {
 		post.Visibility = feed.ConnectionsOnly
-	}
-	if in.Repost != "" {
-		p, err := c.repost(ctx, in.Repost)
-		if err != nil {
-			return Written{}, err
-		}
-		post.ReshareOf = p.ShareURN
 	}
 	var created *feed.CreatedPost
 	err := c.do(ctx, opCreatePost, func(ctx context.Context, gc *gql.Client) (err error) {
@@ -196,6 +207,10 @@ type editPostIn struct {
 	Text string `json:"text" jsonschema:"new text; it replaces the whole old one"`
 }
 
+func (in editPostIn) changes(p *model.Post) server.Changes {
+	return server.Changes{{Label: "Text", Old: p.Text, New: &in.Text}}
+}
+
 func (a *Adapter) editPostTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name: "linkedin_edit_post", Description: editPostDescription, Toolset: toolsetPublish, Destructive: true, Idempotent: true,
@@ -205,28 +220,32 @@ func (a *Adapter) editPostTool() server.Tool {
 			tool.InputSchema = s
 		},
 	},
-		func(ctx context.Context, c *call, in editPostIn) (string, error) {
+		func(ctx context.Context, c *call, in editPostIn) (string, pin, error) {
 			if strings.TrimSpace(in.Text) == "" {
-				return "", tools.Invalid("text is empty")
+				return "", pin{}, tools.Invalid("text is empty")
 			}
 			p, err := c.ownPost(ctx, in.Post)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			var b strings.Builder
-			b.WriteString("edit the post " + p.URL)
-			server.DescribeChange(&b, "Text", p.Text, &in.Text)
-			return b.String(), nil
+			changes := in.changes(p)
+			return "edit the post " + p.URL + changes.String(), pin{Share: p.ShareURN, Target: Written{URN: p.URN, URL: p.URL}, Old: changes.Pin()}, nil
 		},
-		func(ctx context.Context, c *call, in editPostIn) (Written, error) {
-			p, err := c.ownPost(ctx, in.Post)
+		func(ctx context.Context, c *call, in editPostIn, p pin) (Written, error) {
+			err := server.CheckOld(p.Old, "post", func() (server.Changes, error) {
+				now, err := c.post(ctx, p.Target.URN)
+				if err != nil {
+					return nil, err
+				}
+				return in.changes(now), nil
+			})
 			if err != nil {
 				return Written{}, err
 			}
 			err = c.do(ctx, opEditPost, func(ctx context.Context, gc *gql.Client) error {
-				return feed.New(gc).EditPost(ctx, p.ShareURN, in.Text)
+				return feed.New(gc).EditPost(ctx, p.Share, in.Text)
 			})
-			return Written{URN: p.URN, URL: p.URL}, err
+			return p.Target, err
 		})
 }
 
@@ -234,22 +253,18 @@ func (a *Adapter) deletePostTool() server.Tool {
 	return addWriteTool(a, server.ToolSpec{
 		Name: "linkedin_delete_post", Description: deletePostDescription, Toolset: toolsetPublish, Destructive: true, Idempotent: true,
 	},
-		func(ctx context.Context, c *call, in postIn) (string, error) {
+		func(ctx context.Context, c *call, in postIn) (string, pin, error) {
 			p, err := c.ownPost(ctx, in.Post)
 			if err != nil {
-				return "", err
+				return "", pin{}, err
 			}
-			return "delete the post " + describePost(p), nil
+			return "delete the post " + describePost(p), pin{Share: p.ShareURN, Target: Written{URN: p.URN}}, nil
 		},
-		func(ctx context.Context, c *call, in postIn) (Written, error) {
-			p, err := c.ownPost(ctx, in.Post)
-			if err != nil {
-				return Written{}, err
-			}
-			err = c.do(ctx, opDeletePost, func(ctx context.Context, gc *gql.Client) error {
-				return feed.New(gc).DeletePost(ctx, p.ShareURN)
+		func(ctx context.Context, c *call, _ postIn, p pin) (Written, error) {
+			err := c.do(ctx, opDeletePost, func(ctx context.Context, gc *gql.Client) error {
+				return feed.New(gc).DeletePost(ctx, p.Share)
 			})
-			return Written{URN: p.URN}, err
+			return p.Target, err
 		})
 }
 
@@ -266,23 +281,23 @@ func (a *Adapter) createCommentTool() server.Tool {
 	}, describeComment, createComment)
 }
 
-func describeComment(ctx context.Context, c *call, in createCommentIn) (string, error) {
+func describeComment(ctx context.Context, c *call, in createCommentIn) (string, pin, error) {
 	if strings.TrimSpace(in.Text) == "" {
-		return "", tools.Invalid("text is empty")
+		return "", pin{}, tools.Invalid("text is empty")
 	}
 	p, err := c.commentTarget(ctx, in)
 	if err != nil {
-		return "", err
+		return "", pin{}, err
 	}
 	target := "comment on the post " + describePost(p)
 	if in.ReplyTo != "" {
 		quoted, err := c.quoteComment(ctx, p, in.ReplyTo)
 		if err != nil {
-			return "", err
+			return "", pin{}, err
 		}
 		target = fmt.Sprintf("reply to %s\n\nPost: %s", quoted, describePost(p))
 	}
-	return target + "\n\nComment:\n" + in.Text, nil
+	return target + "\n\nComment:\n" + in.Text, pin{Thread: cmp.Or(in.ReplyTo, p.SocialDetailURN), Target: Written{URL: p.URL}}, nil
 }
 
 // commentTarget reads the post of in. It fails when reply_to is a comment of
@@ -329,29 +344,25 @@ func (c *call) quoteComment(ctx context.Context, p *model.Post, urn string) (str
 	}
 	for _, cm := range page.Comments {
 		if cm.URN == urn {
-			return fmt.Sprintf("the comment of %s\n%s", cm.Author.Name, quote(cm.Text)), nil
+			return fmt.Sprintf("the comment of %q\n%s", cm.Author.Name, tools.Quote(cm.Text, quoteCut)), nil
 		}
 		if slices.ContainsFunc(cm.Replies, func(r social.Comment) bool { return r.URN == urn }) {
 			return "", tools.Invalid("reply_to is a reply: answer its top-level comment " + cm.URN)
 		}
 	}
-	return "the comment " + urn, nil
+	return fmt.Sprintf("the comment %q", urn), nil
 }
 
-func createComment(ctx context.Context, c *call, in createCommentIn) (Written, error) {
-	p, err := c.commentTarget(ctx, in)
-	if err != nil {
-		return Written{}, err
-	}
+func createComment(ctx context.Context, c *call, in createCommentIn, p pin) (Written, error) {
 	var created *social.Comment
-	err = c.do(ctx, opCreateComment, func(ctx context.Context, gc *gql.Client) (err error) {
-		created, err = social.New(gc).CreateComment(ctx, social.CommentInput{On: cmp.Or(in.ReplyTo, p.SocialDetailURN), Text: in.Text})
+	err := c.do(ctx, opCreateComment, func(ctx context.Context, gc *gql.Client) (err error) {
+		created, err = social.New(gc).CreateComment(ctx, social.CommentInput{On: p.Thread, Text: in.Text})
 		return err
 	})
 	if err != nil {
 		return Written{}, err
 	}
-	return Written{URN: created.URN, URL: cmp.Or(created.URL, p.URL)}, nil
+	return Written{URN: created.URN, URL: cmp.Or(created.URL, p.Target.URL)}, nil
 }
 
 type updateProfileIn struct {
@@ -370,26 +381,33 @@ func (a *Adapter) updateProfileTool() server.Tool {
 	}, describeProfileUpdate, updateProfile)
 }
 
-func describeProfileUpdate(ctx context.Context, c *call, in updateProfileIn) (string, error) {
+func describeProfileUpdate(ctx context.Context, c *call, in updateProfileIn) (string, pin, error) {
 	switch {
 	case in.Headline == nil && in.About == nil:
-		return "", tools.Invalid("give headline, about, or both")
+		return "", pin{}, tools.Invalid("give headline, about, or both")
 	case in.Headline != nil && strings.TrimSpace(*in.Headline) == "":
-		return "", tools.Invalid("headline is empty")
+		return "", pin{}, tools.Invalid("headline is empty")
 	}
 	p, err := c.ownProfile(ctx)
 	if err != nil {
-		return "", err
+		return "", pin{}, err
 	}
-	var b strings.Builder
-	b.WriteString("edit the profile " + p.URL)
-	server.DescribeChange(&b, "Headline", p.Headline, in.Headline)
-	server.DescribeChange(&b, "About", p.Summary, in.About)
-	return b.String(), nil
+	changes := in.changes(p)
+	return "edit the profile " + p.URL + changes.String(), pin{Target: Written{URL: p.URL}, Old: changes.Pin()}, nil
 }
 
-func updateProfile(ctx context.Context, c *call, in updateProfileIn) (updateProfileOut, error) {
-	p, err := c.ownProfile(ctx)
+func (in updateProfileIn) changes(p *profile.Profile) server.Changes {
+	return server.Changes{{Label: "Headline", Old: p.Headline, New: in.Headline}, {Label: "About", Old: p.Summary, New: in.About}}
+}
+
+func updateProfile(ctx context.Context, c *call, in updateProfileIn, p pin) (updateProfileOut, error) {
+	err := server.CheckOld(p.Old, "profile", func() (server.Changes, error) {
+		now, err := c.ownProfile(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return in.changes(now), nil
+	})
 	if err != nil {
 		return updateProfileOut{}, err
 	}
@@ -412,7 +430,7 @@ func updateProfile(ctx context.Context, c *call, in updateProfileIn) (updateProf
 			return updateProfileOut{}, err
 		}
 	}
-	return updateProfileOut{URL: p.URL}, nil
+	return updateProfileOut{URL: p.Target.URL}, nil
 }
 
 func (c *call) ownProfile(ctx context.Context) (*profile.Profile, error) {
@@ -424,17 +442,9 @@ func (c *call) ownProfile(ctx context.Context) (*profile.Profile, error) {
 }
 
 func describePost(p *model.Post) string {
-	out := fmt.Sprintf("%s of %s", p.URL, p.Author.Name)
+	out := fmt.Sprintf("%s of %q", p.URL, p.Author.Name)
 	if p.Text != "" {
-		out += "\n" + quote(p.Text)
+		out += "\n" + tools.Quote(p.Text, quoteCut)
 	}
 	return out
-}
-
-func quote(text string) string {
-	text, cut := tools.Cut(text, quoteCut)
-	if cut {
-		text += " ..."
-	}
-	return "> " + strings.ReplaceAll(text, "\n", "\n> ")
 }

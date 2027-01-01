@@ -54,6 +54,7 @@ const (
 	qRecipients    = "voyagerMessagingDashMessengerConversations.676f7f56a71a6d38fac941d85d9fe7b1"
 	qMessages      = "voyagerMessagingDashMessengerMessages.2e34c43cb6e2027955d616ce4abaf8ef"
 	qOlderMessages = "voyagerMessagingDashMessengerMessages.7cde5843a127bbecc3de900d3894a74a"
+	qLinkPreview   = "voyagerContentcreationDashUpdateUrlPreview.0891457da461730e024a24803ff8e1e7"
 	qCreatePost    = "voyagerContentcreationDashShares.b204104430581f83625ea92a74bf7aa4"
 	qEditPost      = "voyagerContentcreationDashShares.14eb3970f345c9c1128e0d57197cbf55"
 	qDeletePost    = "voyagerContentcreationDashShares.3f82a2271a8c6a93dae7661d0e57ed26"

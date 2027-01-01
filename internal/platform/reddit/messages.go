@@ -212,44 +212,45 @@ func (a *Adapter) sendMessageTool() server.Tool {
 	}, describeMessage, sendMessage)
 }
 
-func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, error) {
+func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, pin, error) {
 	if strings.TrimSpace(in.Text) == "" {
-		return "", tools.Invalid("text is empty")
+		return "", pin{}, tools.Invalid("text is empty")
 	}
 	if (in.ConversationID == "") == (in.To == "") {
-		return "", tools.Invalid("give either conversation_id or to")
+		return "", pin{}, tools.Invalid("give either conversation_id or to")
 	}
 	if in.To != "" {
 		if strings.TrimSpace(in.Subject) == "" {
-			return "", tools.Invalid("a new chat needs a subject")
+			return "", pin{}, tools.Invalid("a new chat needs a subject")
 		}
-		if _, err := c.recipient(ctx, in.To); err != nil {
-			return "", err
+		who, err := c.recipient(ctx, in.To)
+		if err != nil {
+			return "", pin{}, err
 		}
-		return fmt.Sprintf("open a chat with u/%s\n\nSubject: %s\n\n%s", users.Normalize(in.To), in.Subject, in.Text), nil
+		return fmt.Sprintf("open a chat with %q\n\nSubject: %q\n\n%s", "u/"+users.Normalize(in.To), in.Subject, in.Text), pin{User: who.ID}, nil
 	}
 	if in.Subject != "" {
-		return "", tools.Invalid("subject applies to a new chat only")
+		return "", pin{}, tools.Invalid("subject applies to a new chat only")
 	}
 	if err := checkConversationID(in.ConversationID); err != nil {
-		return "", err
+		return "", pin{}, err
 	}
 	rooms, err := c.rooms(ctx, matrix.RoomsOptions{Hidden: true, Channels: true})
 	if err != nil {
-		return "", err
+		return "", pin{}, err
 	}
 	i := slices.IndexFunc(rooms, func(r matrix.Room) bool { return r.ID == in.ConversationID })
 	if i < 0 {
-		return "", &tools.Error{Code: tools.CodeNotFound, Msg: "the Account has no such conversation"}
+		return "", pin{}, &tools.Error{Code: tools.CodeNotFound, Msg: "the Account has no such conversation"}
 	}
 	room := rooms[i]
 	if room.Invite {
-		return "", &tools.Error{Code: tools.CodeUnavailable, Msg: "this chat is a request: the Owner must accept it in the Reddit app before an answer"}
+		return "", pin{}, &tools.Error{Code: tools.CodeUnavailable, Msg: "this chat is a request: the Owner must accept it in the Reddit app before an answer"}
 	}
 	names := usernames(room)
 	if len(names) == 0 {
 		if names, err = c.senders(ctx, room.ID); err != nil {
-			return "", err
+			return "", pin{}, err
 		}
 	}
 	target := "to members that Reddit does not name"
@@ -262,7 +263,7 @@ func describeMessage(ctx context.Context, c *call, in sendMessageIn) (string, er
 	if room.Name != "" {
 		target += fmt.Sprintf(" in the chat %q", room.Name)
 	}
-	return fmt.Sprintf("message %s\n\n%s", target, in.Text), nil
+	return fmt.Sprintf("message %s\n\n%s", target, in.Text), pin{Conversation: room.ID}, nil
 }
 
 // senders returns who else wrote in the latest messages of a chat. Reddit sends
@@ -285,23 +286,19 @@ func (c *call) senders(ctx context.Context, id string) ([]string, error) {
 	return names, err
 }
 
-func sendMessage(ctx context.Context, c *call, in sendMessageIn) (Sent, error) {
+func sendMessage(ctx context.Context, c *call, in sendMessageIn, p pin) (Sent, error) {
 	if in.To == "" {
-		out := Sent{ConversationID: in.ConversationID}
+		out := Sent{ConversationID: p.Conversation}
 		txn := "$local." + rand.Text()
 		err := c.do(ctx, "matrix.SendText", func(ctx context.Context, _ *gql.Client) (err error) {
-			out.MessageID, err = c.sess.Matrix().SendText(ctx, in.ConversationID, in.Text, txn)
+			out.MessageID, err = c.sess.Matrix().SendText(ctx, p.Conversation, in.Text, txn)
 			return err
 		})
 		return out, err
 	}
-	who, err := c.recipient(ctx, in.To)
-	if err != nil {
-		return Sent{}, err
-	}
 	var res *inbox.SendResult
-	err = c.do(ctx, "SendMessageToUser", func(ctx context.Context, gc *gql.Client) (err error) {
-		res, err = inbox.SendToUserID(ctx, gc, who.ID, in.Subject, in.Text)
+	err := c.do(ctx, "SendMessageToUser", func(ctx context.Context, gc *gql.Client) (err error) {
+		res, err = inbox.SendToUserID(ctx, gc, p.User, in.Subject, in.Text)
 		return err
 	})
 	if err != nil {

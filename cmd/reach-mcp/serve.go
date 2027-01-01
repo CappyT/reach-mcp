@@ -96,6 +96,11 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	dropped := make(chan struct{})
+	go func() {
+		defer close(dropped)
+		server.DropExpiredPictures(ctx, db, logger)
+	}()
 	errs := make(chan error, 2)
 	go func() {
 		errs <- server.Serve(ctx, mcpLn, server.NewHTTPHandler(mcpHandler, db, approvals, logger), shutdownGrace, logger)
@@ -108,6 +113,7 @@ func runServe(ctx context.Context, o serveOptions, deps serveDeps) error {
 	err = <-errs
 	cancel()
 	err = errors.Join(err, <-errs)
+	<-dropped
 	logger.LogAttrs(context.WithoutCancel(ctx), slog.LevelInfo, "stopped")
 	return err
 }

@@ -16,9 +16,13 @@ import (
 // elicitWait is how long a call waits for the Owner to answer in the Client.
 const elicitWait = 10 * time.Minute
 
+// approvedKey holds the pin of a call that the Owner approved.
 type approvedKey struct{}
 
-func isApproved(ctx context.Context) bool { return ctx.Value(approvedKey{}) != nil }
+func approvedPin(ctx context.Context) (pin json.RawMessage, ok bool) {
+	pin, ok = ctx.Value(approvedKey{}).(json.RawMessage)
+	return pin, ok
+}
 
 // approveWrites asks the Owner before a call to a tool that needs an Approval
 // goes on. A Client with elicitation shows the question itself. For any other
@@ -57,10 +61,12 @@ func approveWrites(all []Tool, g *access.Grant, guard Guard, approvals *Approval
 			ss, ok := req.GetSession().(*mcp.ServerSession)
 			switch {
 			case ok && canElicit(ss):
+				// The dialog shows text only, and the Owner can take minutes.
+				pre.pictures = nil
 				if err := elicit(ctx, ss, pre.text); err != nil {
 					return failed(err), nil
 				}
-				return next(context.WithValue(ctx, approvedKey{}, true), method, req)
+				return next(context.WithValue(ctx, approvedKey{}, pre.pin), method, req)
 			case approvals != nil:
 				res, err := approvals.submit(ctx, g.Client, t, pre, p.Arguments)
 				if err != nil {

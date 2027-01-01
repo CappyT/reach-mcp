@@ -22,9 +22,10 @@ type Tool struct {
 	Add func(s *mcp.Server, g *access.Grant)
 
 	// preview and run are set when the tool needs an Approval. run is the call
-	// without an MCP session, after an Approval that came later.
+	// without an MCP session, after an Approval that came later. It gets the pin
+	// of that preview.
 	preview func(ctx context.Context, g *access.Grant, args json.RawMessage) (preview, error)
-	run     func(ctx context.Context, g *access.Grant, args json.RawMessage) (any, error)
+	run     func(ctx context.Context, g *access.Grant, args, pin json.RawMessage) (any, error)
 }
 
 // NewMCPHandler returns the handler for /mcp: bearer auth, then one
@@ -74,7 +75,7 @@ func checkWrites(c config.Client, reg *access.Registry) error {
 		for _, name := range names {
 			t, ok := reg.Lookup(name)
 			switch {
-			case !ok || !t.NeedsApproval || t.Platform != a.Platform:
+			case !ok || !t.NeedsApproval || t.Platform != a.Platform || a.Anonymous():
 				return fmt.Errorf("writes: %s is no tool that writes as account %s", name, a)
 			case !slices.Contains(c.Toolsets, t.Toolset):
 				return fmt.Errorf("writes: %s needs Toolset %s", name, t.Toolset)
