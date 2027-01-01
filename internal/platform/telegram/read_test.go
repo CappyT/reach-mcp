@@ -1,9 +1,13 @@
 package telegram
 
 import (
+	"bytes"
 	"fmt"
+	"image"
+	"image/png"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -22,7 +26,6 @@ const (
 
 	msg101 = `{"id":101,"chat_id":"1002","sender":` + olgaJSON + `,"own":true,"sent_at":"2026-12-01T10:41:00Z","text":"Hello Ada, the train leaves at nine"}`
 	msg102 = `{"id":102,"chat_id":"1002","sender":` + adaJSON + `,"own":false,"sent_at":"2026-12-01T10:42:00Z","text":"Good, see you at the station"}`
-	msg103 = `{"id":103,"chat_id":"1002","sender":` + adaJSON + `,"own":false,"sent_at":"2026-12-01T10:43:00Z","text":"The ticket","media":{"kind":"photo","size":81,"width":40,"height":30}}`
 	msg91  = `{"id":91,"chat_id":"-2001","sender":` + adaJSON + `,"own":false,"sent_at":"2026-12-01T10:31:00Z","text":"Next book: see the list","links":[{"text":"see the list","url":"https://example.com/books"}]}`
 	post19 = `{"id":19,"chat_id":"-1000000003001","own":true,"sent_at":"2026-12-01T09:19:00Z","text":"The train line opens","views":900,"forwards":3,"url":"https://t.me/example_news/19"}`
 	post20 = `{"id":20,"chat_id":"-1000000003001","own":true,"sent_at":"2026-12-01T09:20:00Z","text":"Second train line","views":1200,"forwards":14,"replies":2,
@@ -37,6 +40,18 @@ const (
 	bookClub     = `"id":"-2001","type":"group","name":"Book club","members":2,"unread":0,"last_message":` + msg91
 	exampleForum = `"id":"-1000000003003","type":"supergroup","name":"Example Forum","members":2,"forum":true,"unread":1,"unread_mentions":1,"last_message":` + forum13
 )
+
+var msg103 = `{"id":103,"chat_id":"1002","sender":` + adaJSON + `,"own":false,"sent_at":"2026-12-01T10:43:00Z","text":"The ticket","media":{"kind":"photo","size":` + photoSize() + `,"width":40,"height":30}}`
+
+// photoSize returns the size of the photo of telegramtest, a gray PNG of 40x30.
+// It differs between versions of Go.
+func photoSize() string {
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, 40, 30))); err != nil {
+		panic(err)
+	}
+	return strconv.Itoa(b.Len())
+}
 
 func TestReadTools(t *testing.T) {
 	_, s := toolHarness(t)
