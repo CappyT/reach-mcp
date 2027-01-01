@@ -137,16 +137,16 @@ The image is for amd64 only. The accounts are in the volume `reach-mcp`.
 
 ```sh
 claude mcp add --scope user reach -- \
-  docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.9.0 local
+  docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.10.0 local
 
-docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.9.0 \
+docker run --rm -i -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.10.0 \
   account import reddit --account JDoe42 --local < cookie
 ```
 
 The Telegram login asks questions, so it needs a terminal (`-it`):
 
 ```sh
-docker run --rm -it -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.9.0 \
+docker run --rm -it -v reach-mcp:/home/nonroot ghcr.io/cappyt/reach-mcp:v0.10.0 \
   account login telegram --account main --local
 ```
 
@@ -163,7 +163,7 @@ docker run -d --name reach-mcp \
   -v ./config.yaml:/etc/reach-mcp/config.yaml:ro,Z \
   -v ./data:/data:Z \
   --tmpfs /run/reach-mcp:mode=1777 \
-  ghcr.io/cappyt/reach-mcp:v0.9.0 serve
+  ghcr.io/cappyt/reach-mcp:v0.10.0 serve
 ```
 
 Leave out `MAIL_API_KEY` if the config has no `mail` section. The MCP endpoint is `http://localhost:8080/mcp`, and `/healthz` is the health check. The server has no TLS: keep it on a private network or behind a reverse proxy.
@@ -275,7 +275,7 @@ Make a token for each client and put its hash in `token_sha256`:
 
 ```sh
 openssl rand -base64 32 | tr -d '\n' > token
-docker run --rm -i ghcr.io/cappyt/reach-mcp:v0.9.0 token hash < token
+docker run --rm -i ghcr.io/cappyt/reach-mcp:v0.10.0 token hash < token
 ```
 
 The server reads the config only at start. Restart it after a change.
